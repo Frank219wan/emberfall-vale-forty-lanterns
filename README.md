@@ -103,6 +103,12 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 - **A living sky**: 4-minute day cycle with golden hour, dusk tint, night fireflies,
   plus changing weather — rain, drifting amber leaves, and **ember storms** whose
   gusts shove you sideways once the beacons start to wake.
+- **30 golden moths** drift over the vale; pass close to gather one (+3 coins,
+  counted in the HUD next to your pockets).
+- **Round-2 visual overhaul**: a closer 2.5D camera (big subjects, foreground
+  silhouettes, long shadows), taller lanterns with light pools and sky beams so
+  the Lantern Road reads at a glance, a 40-pip lantern track in the HUD, and a
+  denser ground layer — clover, pebbles, mushrooms and fallen logs everywhere.
 - **HUD**: quest card with objective progress bar, lantern/shard/beacon/landmark/
   errand/coin counters, event banners, stamina bar, clock with day-progress bar,
   weather, interact prompts and dialogue boxes. Hero start screen, pause, and a
@@ -116,13 +122,13 @@ avoiding the generic blue-purple gradient look.
 
 `screenshots/` holds the 4 bounty shots, all real renders of the game:
 
-1. `01-hero-cover.jpg` — start screen: Wren and the ember-cart under the Sunspire
+1. `01-hero-cover.jpg` — the Lantern Road at dusk: Wren, Miso and the ember-cart, 18 of 40 lanterns burning
 2. `02-rowing-miso-lake.jpg` — rowing Miso across Lake Seral, duck escort, rainbow
 3. `03-cozy-campfire-miso.jpg` — dusk campfire: Miso, marshmallows, villagers, bubbles
 4. `04-lantern-lit.jpg` — the signature moment: lantern 20/40 lights on the summit road
 
 They can be re-captured any time with the built-in staging modes:
-`game/index.html?demo=start|boat|cozy|lantern` (plus `game|map|vehicle|quest|storm|market|hollow|harvest|watch`),
+`game/index.html?demo=hero|boat|cozy|lantern` (plus `game|map|vehicle|quest|storm|market|hollow|harvest|watch`),
 or by running `python capture-screenshots.py` (playwright + chromium).
 
 ## Project layout

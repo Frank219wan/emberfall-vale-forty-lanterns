@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent
 SHOTS = [
-    ("start", "01-hero-cover.png"),
+    ("hero", "01-hero-cover.png"),
     ("boat", "02-rowing-miso-lake.png"),
     ("cozy", "03-cozy-campfire-miso.png"),
     ("lantern", "04-lantern-lit.png"),

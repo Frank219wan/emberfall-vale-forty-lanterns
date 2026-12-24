@@ -29,6 +29,7 @@
    ============================================================ */
 const cv=document.getElementById('game'),ctx=cv.getContext('2d');
 const VW=1280,VH=720,WORLD_W=5200,WORLD_H=3800;
+const ZOOM=1.52;   // Round-2 visual overhaul: big subjects, dense frame
 const params=new URLSearchParams(location.search);
 const DEMO=params.get('demo')||'';
 
@@ -112,6 +113,60 @@ houseDefs.forEach(h=>houses.push({x:LM.village.x+h[0],y:LM.village.y+h[1],s:h[2]
 trees.forEach(t=>colliders.push({x:t.x,y:t.y,r:16*t.s}));
 houses.forEach(h=>colliders.push({x:h.x,y:h.y,r:62*h.s}));
 LANDMARKS.forEach(l=>{if(l.id!=='village'&&l.id!=='oasis')colliders.push({x:l.x,y:l.y,r:l.id==='lake'?150:58})});
+
+/* Round-2 density layer: clover, pebbles, mushrooms, fallen logs, stone
+   rings — own rng so the original world layout never reshuffles. */
+let seed2=424242;function rnd2(){seed2=(seed2*1103515245+12345)&0x7fffffff;return seed2/0x7fffffff}
+const clover=[],pebbles=[],shrooms=[],logs=[];
+for(let i=0;i<2600;i++)clover.push({x:40+rnd2()*(WORLD_W-80),y:40+rnd2()*(WORLD_H-80),s:.7+rnd2()});
+for(let i=0;i<900;i++)pebbles.push({x:40+rnd2()*(WORLD_W-80),y:40+rnd2()*(WORLD_H-80),s:.5+rnd2()*1.3,a:rnd2()*6.28});
+for(let i=0;i<240;i++){const x=60+rnd2()*(WORLD_W-120),y=60+rnd2()*(WORLD_H-120);
+  if(biomeAt(x,y)==='forest'||biomeAt(x,y)==='meadow')shrooms.push({x,y,s:.7+rnd2()})}
+for(let i=0;i<90;i++){const x=80+rnd2()*(WORLD_W-160),y=80+rnd2()*(WORLD_H-160);
+  if(biomeAt(x,y)!=='desert')logs.push({x,y,s:.8+rnd2()*.7,a:rnd2()*6.28})}
+/* 30 golden moths drift around lit lanterns; pass close to gather one */
+const moths=[];let mothsGot=0;
+for(let i=0;i<30;i++)moths.push({x:300+rnd2()*(WORLD_W-600),y:300+rnd2()*(WORLD_H-600),
+  ph:rnd2()*6.28,got:false});
+function drawDenseGround(t){
+  clover.forEach(c=>{const q=w2s(c.x,c.y);if(q[0]<-14||q[0]>VW+14||q[1]<-14||q[1]>VH+14)return;
+    ctx.fillStyle='rgba(70,120,50,.55)';
+    for(let i=0;i<3;i++){ctx.beginPath();
+      ctx.arc(q[0]+Math.cos(i*2.1)*4*c.s,q[1]+Math.sin(i*2.1)*3*c.s,3.6*c.s,0,6.29);ctx.fill()}});
+  pebbles.forEach(c=>{const q=w2s(c.x,c.y);if(q[0]<-14||q[0]>VW+14||q[1]<-14||q[1]>VH+14)return;
+    ctx.save();ctx.translate(q[0],q[1]);ctx.rotate(c.a);
+    ctx.fillStyle='rgba(138,122,104,.75)';ctx.beginPath();
+    ctx.ellipse(0,0,7*c.s,4.4*c.s,0,0,6.29);ctx.fill();
+    ctx.fillStyle='rgba(255,243,214,.35)';ctx.beginPath();
+    ctx.ellipse(-2*c.s,-1.6*c.s,3.4*c.s,1.8*c.s,0,0,6.29);ctx.fill();ctx.restore()});
+  logs.forEach(c=>{const q=w2s(c.x,c.y);if(q[0]<-70||q[0]>VW+70||q[1]<-40||q[1]>VH+40)return;
+    ctx.save();ctx.translate(q[0],q[1]);ctx.rotate(c.a);
+    ellipse(4,10*c.s,44*c.s,9*c.s,'rgba(44,26,11,.25)');
+    ctx.fillStyle='#7a5636';roundRect(-46*c.s,-9*c.s,92*c.s,18*c.s,9*c.s);ctx.fill();
+    ctx.fillStyle='#a87c4c';roundRect(-46*c.s,-9*c.s,92*c.s,7*c.s,4*c.s);ctx.fill();
+    ctx.fillStyle='#e8d3a8';ctx.beginPath();ctx.ellipse(46*c.s,0,7*c.s,9*c.s,0,0,6.29);ctx.fill();
+    ctx.strokeStyle='#b98a34';ctx.lineWidth=1.6;ctx.beginPath();
+    ctx.ellipse(46*c.s,0,4*c.s,5.4*c.s,0,0,6.29);ctx.stroke();ctx.restore()});
+  shrooms.forEach(c=>{const q=w2s(c.x,c.y);if(q[0]<-16||q[0]>VW+16||q[1]<-24||q[1]>VH+16)return;
+    ctx.fillStyle='#f3dfae';ctx.fillRect(q[0]-2.4*c.s,q[1]-8*c.s,4.8*c.s,9*c.s);
+    ctx.fillStyle='#b4532a';ctx.beginPath();
+    ctx.arc(q[0],q[1]-7*c.s,8.5*c.s,Math.PI,0);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#fff3d6';[[-4,-11],[2,-14],[5,-9]].forEach(d=>{ctx.beginPath();
+      ctx.arc(q[0]+d[0]*c.s,q[1]+d[1]*c.s,1.7*c.s,0,6.29);ctx.fill()})});
+}
+function drawMoths(t){
+  moths.forEach(m=>{if(m.got)return;
+    const mx=m.x+Math.sin(t*.9+m.ph)*46,my=m.y+Math.cos(t*1.2+m.ph)*30-26;
+    const q=w2s(mx,my);if(q[0]<-40||q[0]>VW+40||q[1]<-40||q[1]>VH+40)return;
+    const g=ctx.createRadialGradient(q[0],q[1],1,q[0],q[1],30);
+    g.addColorStop(0,'rgba(255,233,168,.9)');g.addColorStop(1,'rgba(245,185,66,0)');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(q[0],q[1],30,0,6.29);ctx.fill();
+    const flap=Math.sin(t*16+m.ph)*.7;
+    ctx.fillStyle='#ffe9a8';
+    [-1,1].forEach(sd=>{ctx.save();ctx.translate(q[0],q[1]);ctx.rotate(sd*(.5+flap*.5));
+      ctx.beginPath();ctx.ellipse(sd*9,0,10,5,sd*.4,0,6.29);ctx.fill();ctx.restore()});
+    ctx.fillStyle='#8a5a32';ctx.beginPath();ctx.ellipse(q[0],q[1],3,6,0,0,6.29);ctx.fill()});
+}
 
 /* ---------- actors & quest ---------- */
 const player={x:LM.village.x-40,y:LM.village.y+150,vx:0,vy:0,angle:-Math.PI/2,walk:0,
@@ -1841,6 +1896,9 @@ function update(dt,t){
     say('Ember shard gathered ('+shardsGot+' / '+shards.length+')',3.5);
     if(questIdx===1&&shardsGot>=5){questIdx=2;say('Five shards! Carry them to the Old Mill',5)}
     saveProgress()}});
+  moths.forEach(m=>{if(!m.got&&dist(player.x,player.y,m.x,m.y)<64){m.got=true;mothsGot++;
+    coins+=3;burst(m.x,m.y-26,'#ffe9a8',20);chime(1397,.35);
+    say('Golden moth gathered ('+mothsGot+' / 30) · +3 coins',3)}});
   if(waypoint&&dist(player.x,player.y,waypoint.x,waypoint.y)<70){waypoint=null;say('Waypoint reached',3)}
   /* signature mechanic: passing a road lantern lights it permanently */
   lanterns.forEach(l=>{if(!l.lit&&dist(player.x,player.y,l.x,l.y)<94){
@@ -1877,7 +1935,7 @@ function ellipse(x,y,rx,ry,color){ctx.fillStyle=color;ctx.beginPath();ctx.ellips
 function roundRect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);
   ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
 function drawGround(t){
-  ctx.fillStyle='#93ac52';ctx.fillRect(0,0,VW,VH);
+  ctx.fillStyle='#93ac52';ctx.fillRect(-520,-420,VW+1040,VH+840);
   const patches=[ // biome washes in world space
     [950,760,1250,900,'#6d8f45'],[4400,1550,1050,760,'#e3c07e'],[4650,480,950,650,'#e9e0c8'],
     [2350,3150,1050,620,'#c9a94f'],[1300,2400,760,560,'#a5b95c'],[3300,900,900,700,'#7f9a52'],
@@ -2300,13 +2358,18 @@ function drawBush(b){const s=w2s(b.x,b.y);
     ctx.arc(s[0]+Math.sin(i*2.3+b.x)*20*b.s,s[1]-14*b.s+Math.cos(i*1.8)*11*b.s,3*b.s,0,6.29);ctx.fill()}}}
 function drawLantern(l,t){const s=w2s(l.x,l.y);
   if(s[0]<-120||s[0]>VW+120||s[1]<-140||s[1]>VH+60)return;
-  const H=l.summit?96:80;
+  const H=l.summit?118:100;
   if(l.lit){const fl=.9+Math.sin(t*7+l.ph)*.1;
-    ellipse(s[0],s[1]+8,86*fl,30*fl,'rgba(245,185,66,.20)');
-    const g=ctx.createRadialGradient(s[0],s[1]-H+16,3,s[0],s[1]-H+16,104*fl);
+    ellipse(s[0],s[1]+8,118*fl,42*fl,'rgba(245,185,66,.26)');
+    ellipse(s[0],s[1]+8,64*fl,23*fl,'rgba(255,220,130,.30)');
+    ctx.fillStyle='rgba(255,220,130,.10)';ctx.beginPath();
+    ctx.moveTo(s[0]-9,s[1]-H+16);ctx.lineTo(s[0]+9,s[1]-H+16);
+    ctx.lineTo(s[0]+30,s[1]-H-150);ctx.lineTo(s[0]-30,s[1]-H-150);
+    ctx.closePath();ctx.fill();
+    const g=ctx.createRadialGradient(s[0],s[1]-H+16,3,s[0],s[1]-H+16,142*fl);
     g.addColorStop(0,'rgba(255,220,130,.85)');g.addColorStop(.45,'rgba(245,160,40,.38)');
     g.addColorStop(1,'rgba(245,160,40,0)');
-    ctx.fillStyle=g;ctx.beginPath();ctx.arc(s[0],s[1]-H+16,104*fl,0,6.29);ctx.fill()}
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(s[0],s[1]-H+16,142*fl,0,6.29);ctx.fill()}
   ellipse(s[0]+5,s[1]+7,22,7,'rgba(44,26,11,.3)');
   ctx.fillStyle='#4a3220';ctx.fillRect(s[0]-4,s[1]-H,8,H+6);
   ctx.fillStyle='#6b4423';ctx.fillRect(s[0]-13,s[1]-H-4,26,7);       // crossarm
@@ -2316,10 +2379,10 @@ function drawLantern(l,t){const s=w2s(l.x,l.y);
   const ly=s[1]-H+12;
   ctx.strokeStyle='#2c1a0b';ctx.lineWidth=2.4;ctx.beginPath();
   ctx.moveTo(s[0],s[1]-H+3);ctx.lineTo(s[0],ly);ctx.stroke();
-  ctx.fillStyle='#2c1a0b';roundRect(s[0]-11,ly,22,28,4);ctx.fill();
-  ctx.fillStyle=l.lit?'#ffe9a8':'#5e5148';roundRect(s[0]-7,ly+4,14,20,3);ctx.fill();
+  ctx.fillStyle='#2c1a0b';roundRect(s[0]-14,ly-2,28,34,5);ctx.fill();
+  ctx.fillStyle=l.lit?'#ffe9a8':'#5e5148';roundRect(s[0]-9,ly+3,18,24,3);ctx.fill();
   if(l.lit){ctx.fillStyle='#f59e0b';ctx.beginPath();
-    ctx.ellipse(s[0],ly+15,4.6,8+Math.sin(t*9+l.ph)*1.6,0,0,6.29);ctx.fill()}
+    ctx.ellipse(s[0],ly+16,6,10.5+Math.sin(t*9+l.ph)*2,0,0,6.29);ctx.fill()}
   ctx.fillStyle='#b4532a';ctx.beginPath();ctx.moveTo(s[0]-14,ly+1);
   ctx.lineTo(s[0],ly-10);ctx.lineTo(s[0]+14,ly+1);ctx.closePath();ctx.fill();
   if(questIdx===4&&l.summit&&!l.lit){                                  // objective ring
@@ -2454,7 +2517,7 @@ function drawHUD(t){
     ctx.font='bold 13px Georgia,serif';ctx.fillStyle='#fff3d6';
     ctx.fillText(prog[0]+' / '+prog[1],348,135)}
   // counters: the whole vale at a glance
-  panel(18,158,400,68,.78);
+  panel(18,158,400,80,.78);
   ctx.font='bold 14.5px Georgia,serif';ctx.fillStyle='#fff3d6';
   ctx.fillText('✦ Lanterns '+lanternsLit+'/'+lanterns.length+
     '  ◆ Shards '+shardsGot+'/'+shards.length+
@@ -2462,10 +2525,16 @@ function drawHUD(t){
   ctx.font='bold 14px Georgia,serif';ctx.fillStyle='#f3dfae';
   ctx.fillText('⌂ Landmarks '+discovered.size+'/'+LANDMARKS.length+
     '  ✉ Errands '+errandsDone+'/'+ERRANDS.length+
-    '  ● Coins '+coins,38,212);
-  if(activeErrand){panel(18,234,400,42,.78);
+    '  ● Coins '+coins+'  🦋 Moths '+mothsGot+'/30',38,212);
+  // the Lantern Road itself: 40 pips, lit ones burn gold
+  for(let i=0;i<lanterns.length;i++){const px=40+i*9.1;
+    ctx.fillStyle=lanterns[i].lit?'#ffd76a':'rgba(255,243,214,.28)';
+    ctx.beginPath();ctx.arc(px,222,3.1,0,6.29);ctx.fill();
+    if(lanterns[i].lit){ctx.fillStyle='rgba(245,185,66,.35)';
+      ctx.beginPath();ctx.arc(px,222,5.6,0,6.29);ctx.fill()}}
+  if(activeErrand){panel(18,246,400,42,.78);
     ctx.font='bold 14.5px Georgia,serif';ctx.fillStyle='#7ef0dd';
-    ctx.fillText('✉ '+activeErrand.title+' → '+LM[activeErrand.target].name,38,261)}
+    ctx.fillText('✉ '+activeErrand.title+' → '+LM[activeErrand.target].name,38,273)}
   // stamina
   if(!player.inCart&&!player.inBoat){panel(18,VH-58,240,40,.72);
     ctx.fillStyle='rgba(255,243,214,.25)';roundRect(34,VH-44,150,12,6);ctx.fill();
@@ -2597,7 +2666,10 @@ function drawFullMap(){
 }
 /* ============================== DRAW: FRAME ============================== */
 function draw(t){
+  ctx.fillStyle='#7d9b57';ctx.fillRect(0,0,VW,VH);
+  ctx.save();ctx.translate(VW/2,VH/2);ctx.scale(ZOOM,ZOOM);ctx.translate(-VW/2,-VH/2);
   drawGround(t);
+  drawDenseGround(t);
   drawWarmGround(t);
   drawExtraGround(t);
   rocks.forEach(r=>{const s=w2s(r.x,r.y);if(s[0]<-40||s[0]>VW+40||s[1]<-40||s[1]>VH+40)return;
@@ -2677,6 +2749,8 @@ function draw(t){
       ctx.font='bold '+p.size+'px Georgia,serif';ctx.fillText('♪',s[0],s[1])}
     else{ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(s[0],s[1],p.size,0,6.29);ctx.fill()}
     ctx.globalAlpha=1});
+  drawMoths(t);
+  ctx.restore();
   if(state==='play')drawForeground(t);
   drawAtmosphere(t);
   drawExtraOverlays(t);
@@ -2693,9 +2767,9 @@ function draw(t){
   if(state==='win')drawWin(t);
 }
 function drawForeground(t){   // near-camera silhouettes for depth
-  ctx.save();ctx.globalAlpha=.5;ctx.fillStyle='#22331a';
+  ctx.save();ctx.globalAlpha=.62;ctx.fillStyle='#1c2b14';
   const off=(cam.x*.4)%110;
-  for(let i=-1;i<14;i++){const x=i*110-off,h=34+((i*53)%46);
+  for(let i=-1;i<14;i++){const x=i*110-off,h=58+((i*53)%74);
     ctx.beginPath();ctx.moveTo(x,VH+6);
     ctx.quadraticCurveTo(x+16,VH-h,x+34+Math.sin(t*1.4+i)*5,VH-h-16);
     ctx.quadraticCurveTo(x+30,VH-h*.4,x+52,VH+6);ctx.closePath();ctx.fill()}
@@ -2996,7 +3070,26 @@ loadProgress();
     beaconsLit=beacons.filter(b=>b.lit).length};
   const gotShards=n=>shards.slice(0,n).forEach(s=>s.got=true);
   const doneErrands=n=>{for(let i=0;i<n;i++)ERRANDS[i].state=2;errandsDone=n};
-  if(DEMO==='start'){state='start';dayT=.8;weather='leaves'}
+  if(DEMO==='hero'){
+    /* cover: dusk in Emberwick, Wren + Miso large in frame, the Lantern
+       Road burning behind them, quest + map + route all on screen */
+    state='play';questIdx=4;gotShards(11);
+    beacons.forEach(b=>b.lit=true);coins=148;doneErrands(3);
+    lanterns.forEach(l=>{l.lit=['village-mill','village-stones',
+      'village-windmill','village-harvest','mill-market'].includes(l.route)});
+    lanterns.filter(l=>l.route==='watch-sunspire').slice(0,5)
+      .forEach(l=>l.lit=true);
+    moths.slice(0,7).forEach(m=>m.got=true);mothsGot=7;
+    sync();
+    player.x=LM.village.x+470;player.y=LM.village.y+150;player.angle=-.6;
+    cart.x=player.x+150;cart.y=player.y+44;cart.angle=-.5;
+    fox.x=player.x-72;fox.y=player.y+34;fox.angle=.4;fox.petT=60;fox.happyT=60;
+    elder.x=LM.village.x+40;elder.y=LM.village.y+96;
+    cam.x=player.x+60;cam.y=player.y-40;camLock=true;dayT=.8;weather='leaves';
+    showBanner('✦ THE LANTERN ROAD ✦',
+      lanternsLit+' of 40 lanterns lit — the vale wakes behind you',60);
+  }
+  else if(DEMO==='start'){state='start';dayT=.8;weather='leaves'}
   else if(DEMO==='game'){
     state='play';questIdx=1;lightFirst(3);gotShards(2);coins=15;sync();
     player.x=LM.village.x+90;player.y=LM.village.y+170;player.angle=-.7;
