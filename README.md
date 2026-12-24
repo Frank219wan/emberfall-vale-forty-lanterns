@@ -1,6 +1,8 @@
 # Emberfall Vale — Forty Lanterns to Dawn
 
-[![make.fun bounty](https://img.shields.io/badge/make.fun-open%20world%20game-d97706)](https://make.fun/bounty/best-open-world-game-20261224-0000)
+[![make.fun · best-open-world-game-20261224-0000](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+[![rank](https://make.fun/badge/best-open-world-game-20261224-0000/Frank219wan/emberfall-vale-forty-lanterns/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+[![reward](https://make.fun/badge/best-open-world-game-20261224-0000/Frank219wan/emberfall-vale-forty-lanterns/reward.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
 
 An original open-world adventure that plays **fully offline** in a desktop browser.
 One self-contained file (`game/index.html`), zero assets, zero network requests —
