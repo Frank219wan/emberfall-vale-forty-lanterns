@@ -109,6 +109,12 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
   silhouettes, long shadows), taller lanterns with light pools and sky beams so
   the Lantern Road reads at a glance, a 40-pip lantern track in the HUD, and a
   denser ground layer — clover, pebbles, mushrooms and fallen logs everywhere.
+- **Hand-drawn characters, one notch more lifelike**: Wren and every villager
+  have natural proportions, layered hair under shaded hats, eyes with iris and
+  catchlight, brows, noses and blush; coats shade and fold as they move, arms
+  swing opposite the legs with real elbows, boots land with soft contact
+  shadows. Miso got fur shading, a chest-fluff zigzag, ear tufts and paws.
+  Still warm storybook, never uncanny.
 - **HUD**: quest card with objective progress bar, lantern/shard/beacon/landmark/
   errand/coin counters, event banners, stamina bar, clock with day-progress bar,
   weather, interact prompts and dialogue boxes. Hero start screen, pause, and a
