@@ -1,4 +1,9 @@
-# Emberfall Vale — Forty Lanterns to Dawn
+# Emberfall Vale — Light the 40 Lanterns: 12 Landmarks, 9 Villagers, One Fox
+
+**40 lanterns · 12 landmarks · 24 ember shards · 30 golden moths · 9 villagers ·
+6 main quests · 6 errands · 3 beacons · 6 biomes · 5200×3800 world · 30+ cozy
+interactions · 1 fox** — an open world where every lantern you pass catches your
+light and stays lit, so the road you have travelled burns behind you.
 
 [![make.fun · best-open-world-game-20261224-0000](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
 [![rank](https://make.fun/badge/best-open-world-game-20261224-0000/Frank219wan/emberfall-vale-forty-lanterns/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
