@@ -110,6 +110,22 @@ for(let i=0;i<130;i++){const a=rr(0,6.28);
  [420,980,420,420],[420,420,880,420]].forEach(f=>fences.push(f));
 const houseDefs=[[-190,-120,1],[150,-150,.9],[-230,60,.85],[210,40,1.05],[-60,-230,.8],[60,190,.9],[-300,-20,.75],[300,-60,.8]];
 houseDefs.forEach(h=>houses.push({x:LM.village.x+h[0],y:LM.village.y+h[1],s:h[2],roof:pick(['#b4532a','#96502e','#a85b32'])}));
+/* Village-east orchard garden: the meadow east of Emberwick used to be
+   bare (village exclusion radius) — orchard trees, berry bushes, flower
+   beds, a fence line and hay so the road out of town feels lived-in. */
+[[1908,2328,1.18],[2002,2438,1.02],[1852,2462,.88],[1968,2288,.8]].forEach(t=>
+  trees.push({x:t[0],y:t[1],s:t[2],pine:false}));
+[[1826,2386,1.15],[1938,2518,1.3],[2036,2352,1.05],[1888,2588,.95],[2010,2596,1.2]].forEach(b=>
+  bushes.push({x:b[0],y:b[1],s:b[2],berry:true}));
+fences.push([1836,2496,2052,2496],[2052,2496,2052,2620]);
+hayBales.push({x:1946,y:2432,s:.95,a:.7},{x:1878,y:2536,s:.8,a:2.1});
+rocks.push({x:1986,y:2548,s:1.1,a:1.2},{x:1844,y:2318,s:.8,a:2.6});
+for(let i=0;i<220;i++){const hx=Math.abs(Math.sin(i*127.1)*43758.5453)%1,
+  hy=Math.abs(Math.sin(i*311.7)*12543.123)%1;
+  const bed=i%3, bx=bed===0?1808+hx*250:bed===1?1830+hx*220:1860+hx*190,
+        by=bed===0?2272+hy*96:bed===1?2404+hy*74:2524+hy*92;
+  flowers.push({x:bx,y:by,c:['#f5b942','#e2725b','#fff3d6','#e88ca0'][i%4],s:2.6+hx*1.8});
+  grassTufts.push({x:1800+hy*260,y:2264+hx*360,s:.8+hx*.7,a:hx-.5});}
 /* keep Lake Seral clear of land decoration */
 [trees,bushes,rocks,grassTufts,flowers].forEach(arr=>{
   for(let i=arr.length-1;i>=0;i--){const dx=(arr[i].x-3980)/575,dy=(arr[i].y-2740)/375;
@@ -2178,6 +2194,20 @@ function drawGround(t){
   ctx.fillStyle='rgba(150,120,80,.5)';
   for(let ring=1;ring<6;ring++)for(let i=0;i<ring*9;i++){const a=i/(ring*9)*6.283;
     ctx.beginPath();ctx.arc(s[0]+Math.cos(a)*ring*44,s[1]+Math.sin(a)*ring*31,7,0,6.29);ctx.fill()}
+  // village-east duck pond with reed fringe
+  {const q=w2s(1972,2572);
+   if(q[0]>-220&&q[0]<VW+220&&q[1]>-140&&q[1]<VH+140){
+     ellipse(q[0],q[1]+6,104,46,'rgba(44,26,11,.22)');
+     ellipse(q[0],q[1],98,42,'#3d8b8b');ellipse(q[0],q[1]-3,84,34,'#4aa3a0');
+     ctx.strokeStyle='rgba(255,243,214,.55)';ctx.lineWidth=2.6;
+     [-46,6,52].forEach((ox,i)=>{ctx.beginPath();
+       ctx.ellipse(q[0]+ox,q[1]-8+i*11,26,6,0,0,6.29);ctx.stroke()});
+     ctx.fillStyle='#3a7048';[[-58,8],[30,14],[66,-4]].forEach(lp=>{
+       ctx.beginPath();ctx.ellipse(q[0]+lp[0],q[1]+lp[1],17,8,0,0,6.29);ctx.fill()});
+     ctx.strokeStyle='rgba(47,93,58,.9)';ctx.lineWidth=2.6;ctx.beginPath();
+     for(let i=0;i<9;i++){const rx=q[0]-88+i*22;
+       ctx.moveTo(rx,q[1]-30);ctx.quadraticCurveTo(rx+3,q[1]-48,rx+7,q[1]-62)}
+     ctx.stroke()}}
   fences.forEach(f=>{const a=w2s(f[0],f[1]),b=w2s(f[2],f[3]);
     ctx.strokeStyle='#8a6a45';ctx.lineWidth=4;ctx.beginPath();
     ctx.moveTo(a[0],a[1]-14);ctx.lineTo(b[0],b[1]-14);
@@ -2427,6 +2457,9 @@ function drawLandmark(l,t){const s=w2s(l.x,l.y);if(s[0]<-260||s[0]>VW+260||s[1]<
     for(let i=0;i<5;i++){ctx.fillStyle=i%2?'#fff3d6':'#b4532a';
       ctx.fillRect(-30+i*3,-118+i*36,60-i*6,36)}
     ctx.fillStyle='#2c1a0b';ctx.fillRect(-34,-146,68,30);
+    ctx.fillStyle='#b4532a';ctx.beginPath();ctx.moveTo(-42,-146);
+    ctx.lineTo(0,-178);ctx.lineTo(42,-146);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#f5b942';ctx.beginPath();ctx.arc(0,-180,5,0,6.29);ctx.fill();
     const glow=ctx.createRadialGradient(0,-131,4,0,-131,150);
     glow.addColorStop(0,'rgba(245,185,66,.85)');glow.addColorStop(1,'rgba(245,185,66,0)');
     ctx.fillStyle=glow;ctx.beginPath();ctx.arc(0,-131,150,0,6.29);ctx.fill();
@@ -2734,55 +2767,82 @@ function drawPerson(x,y,opt){
     ctx.fillStyle='#fff3d6';ctx.textAlign='center';ctx.fillText(opt.name,s[0],s[1]-87*sc-bob)}
 }
 function drawCart(){
-  const s=w2s(cart.x,cart.y);if(s[0]<-160||s[0]>VW+160||s[1]<-160||s[1]>VH+160)return;
+  const s=w2s(cart.x,cart.y);if(s[0]<-190||s[0]>VW+190||s[1]<-190||s[1]>VH+190)return;
   ctx.save();ctx.translate(s[0],s[1]);ctx.rotate(cart.angle);
-  /* long contact shadow, cart reads upright from above at any heading */
-  ellipse(6,30,68,18,'rgba(44,26,11,.34)');
-  // headlight cone from the front (+x is always the nose)
-  const g=ctx.createLinearGradient(48,0,230,0);
-  g.addColorStop(0,'rgba(255,220,130,.5)');g.addColorStop(1,'rgba(245,185,66,0)');
-  ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(50,-13);ctx.lineTo(232,-62);
-  ctx.lineTo(232,62);ctx.lineTo(50,13);ctx.closePath();ctx.fill();
-  // wheels tucked under the body corners
-  [[-36,-31],[36,-31],[-36,31],[36,31]].forEach(w=>{
-    ctx.fillStyle='#2c1a0b';ctx.beginPath();ctx.arc(w[0],w[1],16,0,6.29);ctx.fill();
-    ctx.strokeStyle='#c8a061';ctx.lineWidth=3.4;ctx.beginPath();ctx.arc(w[0],w[1],9.5,0,6.29);ctx.stroke();
-    ctx.fillStyle='#f5b942';ctx.beginPath();ctx.arc(w[0],w[1],3.6,0,6.29);ctx.fill()});
-  // wooden body with a clear rounded nose at the front
+  /* 2.5D side profile (like the front-facing villagers): canopy dome on
+     top, body side panel, both near wheels down on the ground with a
+     contact shadow — reads as a cart at a glance, never flipped.
+     +x is always the nose. */
+  ellipse(2,42,76,15,'rgba(44,26,11,.38)');
+  // headlight cone from the nose
+  const g=ctx.createLinearGradient(56,0,240,0);
+  g.addColorStop(0,'rgba(255,220,130,.45)');g.addColorStop(1,'rgba(245,185,66,0)');
+  ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(58,-16);ctx.lineTo(242,-58);
+  ctx.lineTo(242,30);ctx.lineTo(58,4);ctx.closePath();ctx.fill();
+  // far-side wheels, smaller and darker, peeking behind the body
+  [[-38,26],[40,26]].forEach(w=>{
+    ctx.fillStyle='#241407';ctx.beginPath();ctx.arc(w[0],w[1],12,0,6.29);ctx.fill()});
+  // wooden side body with a rounded nose and plank lines
   ctx.fillStyle='#8a5a32';ctx.beginPath();
-  ctx.moveTo(-54,-30);ctx.lineTo(30,-30);ctx.quadraticCurveTo(58,-26,58,0);
-  ctx.quadraticCurveTo(58,26,30,30);ctx.lineTo(-54,30);
-  ctx.quadraticCurveTo(-62,0,-54,-30);ctx.closePath();ctx.fill();
+  ctx.moveTo(-60,-8);ctx.lineTo(38,-8);ctx.quadraticCurveTo(64,-6,64,10);
+  ctx.quadraticCurveTo(64,26,40,28);ctx.lineTo(-52,28);
+  ctx.quadraticCurveTo(-64,26,-64,10);ctx.quadraticCurveTo(-64,-6,-60,-8);
+  ctx.closePath();ctx.fill();
   ctx.strokeStyle='#5e3c1e';ctx.lineWidth=3;ctx.stroke();
-  ctx.strokeStyle='rgba(94,60,30,.65)';ctx.lineWidth=2;
-  [-18,0,18].forEach(y=>{ctx.beginPath();ctx.moveTo(-52,y);ctx.lineTo(44,y);ctx.stroke()});
-  // teal canopy centred over the rear bench, gold ribs across it
+  ctx.fillStyle='#a8743f';ctx.beginPath();
+  ctx.moveTo(-60,-8);ctx.lineTo(38,-8);ctx.quadraticCurveTo(60,-6,63,4);
+  ctx.lineTo(-63,4);ctx.quadraticCurveTo(-63,-6,-60,-8);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='rgba(94,60,30,.7)';ctx.lineWidth=2;
+  [10,19].forEach(y=>{ctx.beginPath();ctx.moveTo(-60,y);ctx.lineTo(56,y);ctx.stroke()});
+  // teal canopy dome over the rear bench, gold ribs, cream trim
   ctx.fillStyle='#0e6b62';ctx.beginPath();
-  ctx.moveTo(-50,-27);ctx.quadraticCurveTo(-26,-40,6,-30);
-  ctx.lineTo(6,30);ctx.quadraticCurveTo(-26,40,-50,27);
-  ctx.quadraticCurveTo(-58,0,-50,-27);ctx.closePath();ctx.fill();
-  ctx.fillStyle='rgba(45,212,191,.35)';ctx.beginPath();
-  ctx.moveTo(-50,-27);ctx.quadraticCurveTo(-26,-40,6,-30);
-  ctx.lineTo(6,-12);ctx.quadraticCurveTo(-26,-20,-52,-8);ctx.closePath();ctx.fill();
-  ctx.strokeStyle='rgba(245,185,66,.9)';ctx.lineWidth=3.4;
-  [-38,-20,-2].forEach(x=>{ctx.beginPath();ctx.moveTo(x,-29);
-    ctx.quadraticCurveTo(x+6,0,x,29);ctx.stroke()});
-  // driver bench + steering wheel at the front, lanterns on the nose
-  ctx.fillStyle='#fff3d6';roundRect(14,-19,22,38,7);ctx.fill();
+  ctx.moveTo(-58,-6);ctx.quadraticCurveTo(-56,-52,-22,-56);
+  ctx.quadraticCurveTo(12,-58,16,-6);ctx.closePath();ctx.fill();
+  ctx.fillStyle='rgba(45,212,191,.32)';ctx.beginPath();
+  ctx.moveTo(-58,-6);ctx.quadraticCurveTo(-56,-52,-22,-56);
+  ctx.quadraticCurveTo(-6,-57,2,-44);ctx.quadraticCurveTo(-30,-46,-46,-20);
+  ctx.quadraticCurveTo(-52,-12,-58,-6);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='rgba(245,185,66,.95)';ctx.lineWidth=3.2;
+  [-42,-24,-6,8].forEach(x=>{ctx.beginPath();ctx.moveTo(x,-7);
+    ctx.quadraticCurveTo(x+2,-38,x+10,-52);ctx.stroke()});
+  ctx.strokeStyle='#fff3d6';ctx.lineWidth=3.4;ctx.beginPath();
+  ctx.moveTo(-59,-6);ctx.lineTo(17,-6);ctx.stroke();
+  // dark canopy opening with a cushion inside
+  ctx.fillStyle='rgba(20,40,36,.85)';ctx.beginPath();
+  ctx.moveTo(-44,-7);ctx.quadraticCurveTo(-42,-40,-20,-42);
+  ctx.quadraticCurveTo(2,-40,4,-7);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#e2725b';roundRect(-36,-18,30,11,5);ctx.fill();
+  ctx.strokeStyle='#fff3d6';ctx.lineWidth=2.4;ctx.beginPath();
+  ctx.moveTo(-44,-7);ctx.quadraticCurveTo(-42,-40,-20,-42);
+  ctx.quadraticCurveTo(2,-40,4,-7);ctx.stroke();
+  // driver bench + steering wheel at the front
+  ctx.fillStyle='#fff3d6';roundRect(22,-22,24,20,6);ctx.fill();
   ctx.strokeStyle='#8a6a45';ctx.lineWidth=2.4;ctx.stroke();
   ctx.strokeStyle='#2c1a0b';ctx.lineWidth=3.4;ctx.beginPath();
-  ctx.arc(42,0,9,0,6.29);ctx.stroke();
-  ctx.beginPath();ctx.moveTo(42,-9);ctx.lineTo(42,9);ctx.moveTo(33,0);ctx.lineTo(51,0);ctx.stroke();
-  [-20,20].forEach(y=>{
-    const lg=ctx.createRadialGradient(52,y,2,52,y,34);
-    lg.addColorStop(0,'rgba(255,233,168,.95)');lg.addColorStop(1,'rgba(245,185,66,0)');
-    ctx.fillStyle=lg;ctx.beginPath();ctx.arc(52,y,34,0,6.29);ctx.fill();
-    ctx.fillStyle='#2c1a0b';roundRect(46,y-6,11,12,3);ctx.fill();
-    ctx.fillStyle='#ffe9a8';roundRect(49,y-3.5,5,7,2);ctx.fill()});
-  /* bunting across the canopy edge: the cart is loved, not just driven */
+  ctx.arc(50,-14,9,0,6.29);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(50,-23);ctx.lineTo(50,-5);
+  ctx.moveTo(41,-14);ctx.lineTo(59,-14);ctx.stroke();
+  // nose lantern with glow
+  const lg=ctx.createRadialGradient(62,-14,2,62,-14,38);
+  lg.addColorStop(0,'rgba(255,233,168,.95)');lg.addColorStop(1,'rgba(245,185,66,0)');
+  ctx.fillStyle=lg;ctx.beginPath();ctx.arc(62,-14,38,0,6.29);ctx.fill();
+  ctx.fillStyle='#2c1a0b';roundRect(56,-22,12,16,3);ctx.fill();
+  ctx.fillStyle='#ffe9a8';roundRect(59,-18,6,8,2);ctx.fill();
+  // near wheels: big, spoked, clearly on the ground
+  [[-38,34],[40,34]].forEach(w=>{
+    ctx.fillStyle='#2c1a0b';ctx.beginPath();ctx.arc(w[0],w[1],17,0,6.29);ctx.fill();
+    ctx.strokeStyle='#c8a061';ctx.lineWidth=3.6;ctx.beginPath();
+    ctx.arc(w[0],w[1],11,0,6.29);ctx.stroke();
+    ctx.strokeStyle='#8a6a45';ctx.lineWidth=2.6;ctx.beginPath();
+    for(let i=0;i<4;i++){const a=i*Math.PI/4;
+      ctx.moveTo(w[0]-Math.cos(a)*11,w[1]-Math.sin(a)*11);
+      ctx.lineTo(w[0]+Math.cos(a)*11,w[1]+Math.sin(a)*11)}
+    ctx.stroke();
+    ctx.fillStyle='#f5b942';ctx.beginPath();ctx.arc(w[0],w[1],4,0,6.29);ctx.fill()});
+  /* bunting along the canopy trim: the cart is loved, not just driven */
   ctx.strokeStyle='#fff3d6';ctx.lineWidth=2;ctx.beginPath();
-  ctx.moveTo(-52,-28);ctx.quadraticCurveTo(-22,-14,8,-28);ctx.stroke();
-  for(let i=0;i<6;i++){const bx=-46+i*10,by=-26+Math.sin(i/5*Math.PI)*10;
+  ctx.moveTo(-56,-4);ctx.quadraticCurveTo(-20,6,14,-4);ctx.stroke();
+  for(let i=0;i<6;i++){const bx=-48+i*11,by=-1+Math.sin(i/5*Math.PI)*6;
     ctx.fillStyle=['#e2725b','#f5b942','#2dd4bf','#fff3d6'][i%4];ctx.beginPath();
     ctx.moveTo(bx-5,by);ctx.lineTo(bx+5,by);ctx.lineTo(bx,by+11);ctx.closePath();ctx.fill()}
   ctx.restore();
@@ -3241,6 +3301,8 @@ function draw(t){tGlobal=t;
   drawMoths(t);
   ctx.restore();
   if(state==='play'||state==='map')drawBackdrop(t);
+  if(DEMO==='boat'){ctx.save();ctx.translate(VW/2,VH/2);ctx.scale(ZOOM,ZOOM);
+    ctx.translate(-VW/2,-VH/2);drawLandmark(LM.lake,t);ctx.restore()}
   if(state==='play')drawForeground(t);
   drawAtmosphere(t);
   drawExtraOverlays(t);
@@ -3725,12 +3787,13 @@ loadProgress();
     moths.slice(0,7).forEach(m=>m.got=true);mothsGot=7;
     sync();
     ZOOM=1.88;
-    player.x=1636;player.y=2546;player.angle=-.55;
-    cart.x=player.x+118;cart.y=player.y+40;cart.angle=-.42;
+    player.x=1620;player.y=2510;player.angle=-.55;
+    /* cart parked horizontal, side profile to camera, wheels down */
+    cart.x=player.x+165;cart.y=player.y+52;cart.angle=0;
     fox.x=player.x-78;fox.y=player.y+46;fox.angle=-.35;fox.petT=60;fox.happyT=60;
     elder.x=LM.village.x+120;elder.y=LM.village.y+70;
     rabbits.forEach((rb,i)=>{rb.x=900+i*60;rb.y=3300;rb.hx=rb.x;rb.hy=rb.y});
-    cam.x=player.x+64;cam.y=player.y-96;camLock=true;dayT=.79;weather='leaves';
+    cam.x=player.x+80;cam.y=player.y-40;camLock=true;dayT=.79;weather='leaves';
     banner=null;toast=null;
   }
   else if(DEMO==='start'){state='start';dayT=.8;weather='leaves'}
@@ -3785,7 +3848,7 @@ loadProgress();
     inv.pumpkins=2;inv.berries=3;inv.honey=2;
     extra.crown=true;extra.tint=1;extra.photos=3;extra.wishes=2;
     hearts['Maris']=3;
-    ZOOM=1.82;
+    ZOOM=1.55;
     player.inBoat=true;boat.x=3962;boat.y=2796;boat.angle=-.14;
     boat.vx=120;boat.vy=-22;
     player.x=boat.x;player.y=boat.y;player.angle=boat.angle;player.speed=122;
@@ -3800,7 +3863,7 @@ loadProgress();
       particles.push({x:boat.x+o[0],y:boat.y+o[1],vx:0,vy:30,life:999,t:0,
         color:i%2?'#e88ca0':'#e2725b',size:8,kind:'heart'}));
     cart.x=3418;cart.y=3060;
-    cam.x=boat.x-96;cam.y=boat.y-96;camLock=true;dayT=.76;weather='clear';
+    cam.x=boat.x-96;cam.y=boat.y-140;camLock=true;dayT=.76;weather='clear';
     banner=null;toast=null;
   }else if(DEMO==='cozy'){
     /* warmth hero shot: dusk campfire, Miso mid-pet, villagers gathered,
