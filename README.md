@@ -135,13 +135,13 @@ avoiding the generic blue-purple gradient look.
 
 `screenshots/` holds the 4 bounty shots, all real renders of the game:
 
-1. `01-hero-cover.jpg` — the Lantern Road at dusk: Wren, Miso and the ember-cart, 18 of 40 lanterns burning
-2. `02-rowing-miso-lake.jpg` — rowing Miso across Lake Seral, duck escort, rainbow
-3. `03-cozy-campfire-miso.jpg` — dusk campfire: Miso, marshmallows, villagers, bubbles
-4. `04-lantern-lit.jpg` — the signature moment: lantern 20/40 lights on the summit road
+1. `01-hero-cover.jpg` — golden hour in Emberwick: Wren, Miso and the ember-cart large in frame, timber houses and the lit Lantern Road behind them
+2. `02-forty-lanterns-night.jpg` — night on the mill road: all 40 road lanterns lit, their trail running into the dark vale
+3. `03-rowing-miso-lake.jpg` — rowing Miso across Lake Seral past the lighthouse, duck escort, rainbow
+4. `04-map-lantern-road.jpg` — the full parchment map: 12 landmarks, quest route, lanterns lit so far
 
 They can be re-captured any time with the built-in staging modes:
-`game/index.html?demo=hero|boat|cozy|lantern` (plus `game|map|vehicle|quest|storm|market|hollow|harvest|watch`),
+`game/index.html?demo=hero|night|boat|map` (plus `game|vehicle|quest|storm|market|hollow|harvest|watch|cozy|lantern`),
 or by running `python capture-screenshots.py` (playwright + chromium).
 
 ## Project layout

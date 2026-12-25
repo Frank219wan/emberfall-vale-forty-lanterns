@@ -29,9 +29,12 @@
    ============================================================ */
 const cv=document.getElementById('game');let ctx=cv.getContext('2d');
 const VW=1280,VH=720,WORLD_W=5200,WORLD_H=3800;
-const ZOOM=1.52;   // Round-2 visual overhaul: big subjects, dense frame
+let ZOOM=1.52;   // Round-2 visual overhaul: big subjects, dense frame
 const params=new URLSearchParams(location.search);
 const DEMO=params.get('demo')||'';
+/* Screenshot staging (?demo=hero|night|boat|map): slim HUD, no name
+   plates / banners — the scene sells itself in the first three seconds. */
+const SHOT=['hero','night','boat','map'].includes(DEMO);
 let tGlobal=0;
 
 /* ---------- deterministic rng so the world is the same every visit ---------- */
@@ -738,7 +741,7 @@ function drawFox(t){const s=w2s(fox.x,fox.y);
       ctx.beginPath();ctx.arc(cx2,cy2,5.2,0,6.29);ctx.fill();
       ctx.fillStyle='#f5b942';ctx.beginPath();ctx.arc(cx2,cy2,2,0,6.29);ctx.fill()}}
   ctx.restore();
-  if(dist(player.x,player.y,fox.x,fox.y)<430){
+  if(!SHOT&&dist(player.x,player.y,fox.x,fox.y)<430){
     ctx.font='bold 13px Georgia,serif';ctx.textAlign='center';
     const label='Miso ♥';const w=ctx.measureText(label).width+16;
     ctx.fillStyle='rgba(44,26,11,.66)';roundRect(s[0]-w/2,s[1]-66-bounce,w,22,11);ctx.fill();
@@ -936,10 +939,10 @@ function drawSnowman(t){const s=w2s(snowmanSpot.x,snowmanSpot.y);
   if(snowmanSpot.stage===0){
     ctx.fillStyle='rgba(255,255,255,.75)';ctx.beginPath();
     ctx.ellipse(s[0],s[1]+14,34,12,0,0,6.29);ctx.fill();
-    ctx.font='bold 13px Georgia,serif';ctx.textAlign='center';
+    if(!SHOT){ctx.font='bold 13px Georgia,serif';ctx.textAlign='center';
     ctx.fillStyle='rgba(44,26,11,.66)';roundRect(s[0]-62,s[1]-34,124,24,12);ctx.fill();
     ctx.fillStyle='#fff3d6';ctx.fillText('perfect snowman snow',s[0],s[1]-18);
-    ctx.textAlign='left';return}
+    ctx.textAlign='left'}return}
   ctx.fillStyle='#fbf7ec';
   ctx.beginPath();ctx.arc(s[0],s[1]-6,30,0,6.29);ctx.fill();
   if(snowmanSpot.stage>=2){ctx.beginPath();ctx.arc(s[0],s[1]-48,22,0,6.29);ctx.fill()}
@@ -1458,10 +1461,10 @@ function drawCraftStump(t){const s=w2s(craftStump.x,craftStump.y);
     ctx.beginPath();ctx.arc(s[0]+Math.cos(a)*27,s[1]-12+Math.sin(a)*11,6.4,0,6.29);ctx.fill();
     ctx.fillStyle='#f5b942';ctx.beginPath();
     ctx.arc(s[0]+Math.cos(a)*27,s[1]-12+Math.sin(a)*11,2.4,0,6.29);ctx.fill()}
-  ctx.font='bold 13.5px Georgia,serif';ctx.textAlign='center';
+  if(!SHOT){ctx.font='bold 13.5px Georgia,serif';ctx.textAlign='center';
   ctx.fillStyle='rgba(44,26,11,.72)';roundRect(s[0]-72,s[1]-70,144,26,13);ctx.fill();
   ctx.fillStyle='#fff3d6';ctx.fillText('Craft stump · crowns',s[0],s[1]-53);
-  ctx.textAlign='left'}
+  ctx.textAlign='left'}}
 function drawDyePots(t){const s=w2s(dyePots.x,dyePots.y);
   if(s[0]<-110||s[0]>VW+110||s[1]<-90||s[1]>VH+70)return;
   ellipse(s[0],s[1]+30,92,17,'rgba(44,26,11,.26)');
@@ -1470,10 +1473,10 @@ function drawDyePots(t){const s=w2s(dyePots.x,dyePots.y);
     ctx.fillStyle=tn[2];ctx.beginPath();ctx.ellipse(px,py-8,14,6.4,0,0,6.29);ctx.fill();
     if(i===extra.tint){ctx.strokeStyle='#ffe9a8';ctx.lineWidth=3;
       ctx.beginPath();ctx.ellipse(px,py+4,21,24,0,0,6.29);ctx.stroke()}});
-  ctx.font='bold 13.5px Georgia,serif';ctx.textAlign='center';
+  if(!SHOT){ctx.font='bold 13.5px Georgia,serif';ctx.textAlign='center';
   ctx.fillStyle='rgba(44,26,11,.72)';roundRect(s[0]-86,s[1]-66,172,26,13);ctx.fill();
   ctx.fillStyle='#fff3d6';ctx.fillText('Lantern dye pots',s[0],s[1]-49);
-  ctx.textAlign='left'}
+  ctx.textAlign='left'}}
 function drawBoat(t){const s=w2s(boat.x,boat.y);
   if(s[0]<-150||s[0]>VW+150||s[1]<-120||s[1]>VH+110)return;
   const bob=Math.sin(t*2.2)*3;
@@ -1536,10 +1539,10 @@ function drawTelescope(t){const s=w2s(telescope.x,telescope.y);
   ctx.fillStyle='#f5b942';ctx.fillRect(58,-15,14,30);ctx.fillRect(-20,-9,10,18);
   ctx.fillStyle='#2dd4bf';ctx.beginPath();ctx.arc(74,0,8,0,6.29);ctx.fill();
   ctx.restore();
-  ctx.font='bold 13.5px Georgia,serif';ctx.textAlign='center';
+  if(!SHOT){ctx.font='bold 13.5px Georgia,serif';ctx.textAlign='center';
   ctx.fillStyle='rgba(44,26,11,.72)';roundRect(s[0]-70,s[1]-86,140,26,13);ctx.fill();
   ctx.fillStyle='#fff3d6';ctx.fillText('Vale telescope',s[0],s[1]-69);
-  ctx.textAlign='left'}
+  ctx.textAlign='left'}}
 function drawBandSpot(t){const s=w2s(bandSpot.x,bandSpot.y);
   if(s[0]<-170||s[0]>VW+170||s[1]<-140||s[1]>VH+90)return;
   ellipse(s[0],s[1]+34,132,30,'rgba(180,120,60,.35)');
@@ -1556,10 +1559,10 @@ function drawBandSpot(t){const s=w2s(bandSpot.x,bandSpot.y);
   ctx.fillStyle='#6b4423';ctx.fillRect(-4,-48,8,34);
   ctx.fillStyle='#2c1a0b';ctx.beginPath();ctx.arc(0,4,8,0,6.29);ctx.fill();
   ctx.restore();
-  ctx.font='bold 13.5px Georgia,serif';ctx.textAlign='center';
+  if(!SHOT){ctx.font='bold 13.5px Georgia,serif';ctx.textAlign='center';
   ctx.fillStyle='rgba(44,26,11,.72)';roundRect(s[0]-82,s[1]-92,164,26,13);ctx.fill();
   ctx.fillStyle='#fff3d6';ctx.fillText('♪ Market band corner',s[0],s[1]-75);
-  ctx.textAlign='left';
+  ctx.textAlign='left'};
   if(bandGame){const phase=(bandGame.t*1.25)%1;
     ctx.strokeStyle='rgba(245,185,66,.95)';ctx.lineWidth=5;
     ctx.beginPath();ctx.arc(s[0]-72,s[1]-14,16+(1-phase)*54,0,6.29);ctx.stroke();
@@ -2063,8 +2066,8 @@ function drawBackdrop(t){
 }
 function drawGround(t){
   {const gg=ctx.createLinearGradient(0,-420,0,VH+420);
-   gg.addColorStop(0,'#7d9b4a');gg.addColorStop(.5,'#93ac52');
-   gg.addColorStop(1,'#a8b95c');ctx.fillStyle=gg;
+   gg.addColorStop(0,'#6f9a3e');gg.addColorStop(.5,'#8ab04a');
+   gg.addColorStop(1,'#a4bc54');ctx.fillStyle=gg;
    ctx.fillRect(-520,-420,VW+1040,VH+840)}
   const patches=[ // biome washes in world space
     [950,760,1250,900,'#6d8f45'],[4400,1550,1050,760,'#e3c07e'],[4650,480,950,650,'#e9e0c8'],
@@ -2154,7 +2157,21 @@ function drawGround(t){
       if(px<-20||px>VW+20||py<-20||py>VH+20)continue;
       const dx=2*uu*(mx-sa[0])+2*tt*(sb[0]-mx),dy=2*uu*(my-sa[1])+2*tt*(sb[1]-my);
       const m=Math.hypot(dx,dy)||1,sd=i%2?1:-1;
-      ctx.beginPath();ctx.arc(px-dy/m*24*sd,py+dx/m*24*sd,4.4,0,6.29);ctx.fill()}});
+      ctx.beginPath();ctx.arc(px-dy/m*24*sd,py+dx/m*24*sd,4.4,0,6.29);ctx.fill()}
+    /* flower bands + grass fringe hugging both road edges */
+    for(let i=0;i<44;i++){const tt=i/44,uu=1-tt;
+      const px=uu*uu*sa[0]+2*uu*tt*mx+tt*tt*sb[0],py=uu*uu*sa[1]+2*uu*tt*my+tt*tt*sb[1];
+      if(px<-30||px>VW+30||py<-30||py>VH+30)continue;
+      const dx=2*uu*(mx-sa[0])+2*tt*(sb[0]-mx),dy=2*uu*(my-sa[1])+2*tt*(sb[1]-my);
+      const m=Math.hypot(dx,dy)||1;
+      [-1,1].forEach(sd=>{const ex=px-dy/m*30*sd,ey=py+dx/m*30*sd;
+        const hsh=Math.abs(Math.sin(px*12.9898+py*78.233+sd*37.7)*43758.5453)%1;
+        if(hsh<.42){ctx.fillStyle=['#f5b942','#e2725b','#fff3d6','#e88ca0'][Math.floor(hsh*97)%4];
+          ctx.beginPath();ctx.arc(ex,ey,3.6,0,6.29);ctx.fill();
+          ctx.fillStyle='#fff3d6';ctx.beginPath();ctx.arc(ex,ey,1.5,0,6.29);ctx.fill()}
+        ctx.strokeStyle='rgba(62,102,38,.8)';ctx.lineWidth=2.2;ctx.beginPath();
+        for(let bI=-1;bI<2;bI++){ctx.moveTo(ex+bI*4,ey+4);
+          ctx.quadraticCurveTo(ex+bI*5,ey-6,ex+bI*7,ey-13)}ctx.stroke()})}});
   // village plaza + well
   s=w2s(LM.village.x,LM.village.y);ellipse(s[0],s[1],300,215,'#d9ba7d');ellipse(s[0],s[1],262,182,'#e4c98f');
   ellipse(s[0],s[1]-6,44,30,'#8a7a68');ellipse(s[0],s[1]-12,34,21,'#3d8b8b');
@@ -2183,8 +2200,8 @@ function drawGround(t){
     const bend=pd<74?(g.x-player.x)/Math.max(pd,1)*(74-pd)*.34:0;
     ctx.strokeStyle='rgba(70,105,40,.65)';ctx.lineWidth=2;ctx.beginPath();
     for(let i=-1;i<2;i++){ctx.moveTo(q[0]+i*4,q[1]);
-      ctx.quadraticCurveTo(q[0]+i*5+bend*.4,q[1]-7*g.s,
-        q[0]+i*6+g.a*8+bend+Math.sin(t*1.7+g.x)*1.4,q[1]-11*g.s)}ctx.stroke()});
+      ctx.quadraticCurveTo(q[0]+i*5+bend*.4,q[1]-10*g.s,
+        q[0]+i*6+g.a*8+bend+Math.sin(t*1.7+g.x)*1.4,q[1]-16*g.s)}ctx.stroke()});
   flowers.forEach(f=>{const q=w2s(f.x,f.y);if(q[0]<-10||q[0]>VW+10||q[1]<-10||q[1]>VH+10)return;
     ctx.fillStyle=f.c;ctx.beginPath();ctx.arc(q[0],q[1],f.s,0,6.29);ctx.fill();
     ctx.fillStyle='#fff3d6';ctx.beginPath();ctx.arc(q[0],q[1],f.s*.4,0,6.29);ctx.fill()});
@@ -2533,7 +2550,7 @@ function drawLandmark(l,t){const s=w2s(l.x,l.y);if(s[0]<-260||s[0]>VW+260||s[1]<
   }
   ctx.restore();
   // floating name plate when close / discovered
-  if(discovered.has(l.id)&&dist(player.x,player.y,l.x,l.y)<760){
+  if(!SHOT&&discovered.has(l.id)&&dist(player.x,player.y,l.x,l.y)<760){
     const plateY={hollow:-336,watch:-238,market:-154,harvest:-198,crystal:-226,
       lake:-214,mill:-198,windmill:-198,stones:-158,oasis:-140,sunspire:-430}[l.id]||-178;
     ctx.font='bold 17px Georgia,serif';const w=ctx.measureText(l.name).width+26;
@@ -2712,47 +2729,67 @@ function drawPerson(x,y,opt){
     ctx.fillStyle='#b4532a';ctx.beginPath();ctx.moveTo(lx-7.5,ly-8);
     ctx.lineTo(lx,ly-14);ctx.lineTo(lx+7.5,ly-8);ctx.closePath();ctx.fill()}
   ctx.restore();
-  if(opt.name){ctx.font='bold 14px Georgia,serif';const w=ctx.measureText(opt.name).width+18;
+  if(opt.name&&!SHOT){ctx.font='bold 14px Georgia,serif';const w=ctx.measureText(opt.name).width+18;
     ctx.fillStyle='rgba(44,26,11,.72)';roundRect(s[0]-w/2,s[1]-104*sc-bob,w,24,12);ctx.fill();
     ctx.fillStyle='#fff3d6';ctx.textAlign='center';ctx.fillText(opt.name,s[0],s[1]-87*sc-bob)}
 }
 function drawCart(){
-  const s=w2s(cart.x,cart.y);if(s[0]<-130||s[0]>VW+130||s[1]<-130||s[1]>VH+130)return;
+  const s=w2s(cart.x,cart.y);if(s[0]<-160||s[0]>VW+160||s[1]<-160||s[1]>VH+160)return;
   ctx.save();ctx.translate(s[0],s[1]);ctx.rotate(cart.angle);
-  ellipse(4,26,62,16,'rgba(44,26,11,.3)');
-  // headlight cone
-  const g=ctx.createLinearGradient(40,0,210,0);
-  g.addColorStop(0,'rgba(245,185,66,.4)');g.addColorStop(1,'rgba(245,185,66,0)');
-  ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(44,-12);ctx.lineTo(215,-58);ctx.lineTo(215,58);ctx.lineTo(44,12);ctx.closePath();ctx.fill();
-  // wheels
-  [[-34,-30],[34,-30],[-34,30],[34,30]].forEach(w=>{
-    ctx.fillStyle='#3a2415';ctx.beginPath();ctx.arc(w[0],w[1],15,0,6.29);ctx.fill();
-    ctx.strokeStyle='#c8a061';ctx.lineWidth=3;ctx.beginPath();ctx.arc(w[0],w[1],9,0,6.29);ctx.stroke();
-    ctx.fillStyle='#f5b942';ctx.beginPath();ctx.arc(w[0],w[1],3.4,0,6.29);ctx.fill()});
-  // body + canopy
-  ctx.fillStyle='#8a5a32';roundRect(-52,-30,104,60,12);ctx.fill();
+  /* long contact shadow, cart reads upright from above at any heading */
+  ellipse(6,30,68,18,'rgba(44,26,11,.34)');
+  // headlight cone from the front (+x is always the nose)
+  const g=ctx.createLinearGradient(48,0,230,0);
+  g.addColorStop(0,'rgba(255,220,130,.5)');g.addColorStop(1,'rgba(245,185,66,0)');
+  ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(50,-13);ctx.lineTo(232,-62);
+  ctx.lineTo(232,62);ctx.lineTo(50,13);ctx.closePath();ctx.fill();
+  // wheels tucked under the body corners
+  [[-36,-31],[36,-31],[-36,31],[36,31]].forEach(w=>{
+    ctx.fillStyle='#2c1a0b';ctx.beginPath();ctx.arc(w[0],w[1],16,0,6.29);ctx.fill();
+    ctx.strokeStyle='#c8a061';ctx.lineWidth=3.4;ctx.beginPath();ctx.arc(w[0],w[1],9.5,0,6.29);ctx.stroke();
+    ctx.fillStyle='#f5b942';ctx.beginPath();ctx.arc(w[0],w[1],3.6,0,6.29);ctx.fill()});
+  // wooden body with a clear rounded nose at the front
+  ctx.fillStyle='#8a5a32';ctx.beginPath();
+  ctx.moveTo(-54,-30);ctx.lineTo(30,-30);ctx.quadraticCurveTo(58,-26,58,0);
+  ctx.quadraticCurveTo(58,26,30,30);ctx.lineTo(-54,30);
+  ctx.quadraticCurveTo(-62,0,-54,-30);ctx.closePath();ctx.fill();
   ctx.strokeStyle='#5e3c1e';ctx.lineWidth=3;ctx.stroke();
-  ctx.fillStyle='#0f766e';ctx.beginPath();ctx.moveTo(-46,-28);
-  ctx.quadraticCurveTo(-10,-58,34,-30);ctx.lineTo(34,28);ctx.quadraticCurveTo(-8,52,-46,26);ctx.closePath();ctx.fill();
-  ctx.fillStyle='rgba(245,185,66,.85)';for(let i=0;i<4;i++)ctx.fillRect(-40+i*20,-30,4,58);
-  ctx.fillStyle='#fff3d6';roundRect(30,-16,20,32,6);ctx.fill();   // seat back
-  ctx.fillStyle='#ffe9a8';ctx.beginPath();ctx.arc(52,-16,6,0,6.29);ctx.arc(52,16,6,0,6.29);ctx.fill();
-  /* bunting + a little wind chime: the cart is loved, not just driven */
+  ctx.strokeStyle='rgba(94,60,30,.65)';ctx.lineWidth=2;
+  [-18,0,18].forEach(y=>{ctx.beginPath();ctx.moveTo(-52,y);ctx.lineTo(44,y);ctx.stroke()});
+  // teal canopy centred over the rear bench, gold ribs across it
+  ctx.fillStyle='#0e6b62';ctx.beginPath();
+  ctx.moveTo(-50,-27);ctx.quadraticCurveTo(-26,-40,6,-30);
+  ctx.lineTo(6,30);ctx.quadraticCurveTo(-26,40,-50,27);
+  ctx.quadraticCurveTo(-58,0,-50,-27);ctx.closePath();ctx.fill();
+  ctx.fillStyle='rgba(45,212,191,.35)';ctx.beginPath();
+  ctx.moveTo(-50,-27);ctx.quadraticCurveTo(-26,-40,6,-30);
+  ctx.lineTo(6,-12);ctx.quadraticCurveTo(-26,-20,-52,-8);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='rgba(245,185,66,.9)';ctx.lineWidth=3.4;
+  [-38,-20,-2].forEach(x=>{ctx.beginPath();ctx.moveTo(x,-29);
+    ctx.quadraticCurveTo(x+6,0,x,29);ctx.stroke()});
+  // driver bench + steering wheel at the front, lanterns on the nose
+  ctx.fillStyle='#fff3d6';roundRect(14,-19,22,38,7);ctx.fill();
+  ctx.strokeStyle='#8a6a45';ctx.lineWidth=2.4;ctx.stroke();
+  ctx.strokeStyle='#2c1a0b';ctx.lineWidth=3.4;ctx.beginPath();
+  ctx.arc(42,0,9,0,6.29);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(42,-9);ctx.lineTo(42,9);ctx.moveTo(33,0);ctx.lineTo(51,0);ctx.stroke();
+  [-20,20].forEach(y=>{
+    const lg=ctx.createRadialGradient(52,y,2,52,y,34);
+    lg.addColorStop(0,'rgba(255,233,168,.95)');lg.addColorStop(1,'rgba(245,185,66,0)');
+    ctx.fillStyle=lg;ctx.beginPath();ctx.arc(52,y,34,0,6.29);ctx.fill();
+    ctx.fillStyle='#2c1a0b';roundRect(46,y-6,11,12,3);ctx.fill();
+    ctx.fillStyle='#ffe9a8';roundRect(49,y-3.5,5,7,2);ctx.fill()});
+  /* bunting across the canopy edge: the cart is loved, not just driven */
   ctx.strokeStyle='#fff3d6';ctx.lineWidth=2;ctx.beginPath();
-  ctx.moveTo(-48,-30);ctx.quadraticCurveTo(0,-12,48,-30);ctx.stroke();
-  for(let i=0;i<7;i++){const bx=-42+i*14,by=-28+Math.sin(i/6*Math.PI)*13;
+  ctx.moveTo(-52,-28);ctx.quadraticCurveTo(-22,-14,8,-28);ctx.stroke();
+  for(let i=0;i<6;i++){const bx=-46+i*10,by=-26+Math.sin(i/5*Math.PI)*10;
     ctx.fillStyle=['#e2725b','#f5b942','#2dd4bf','#fff3d6'][i%4];ctx.beginPath();
-    ctx.moveTo(bx-6,by);ctx.lineTo(bx+6,by);ctx.lineTo(bx,by+12);ctx.closePath();ctx.fill()}
-  ctx.strokeStyle='#8a6a45';ctx.lineWidth=1.8;
-  [-4,3].forEach((off,i)=>{ctx.beginPath();ctx.moveTo(-54,-24);
-    ctx.lineTo(-58+off,-8+i*5);ctx.stroke();
-    ctx.fillStyle=i?'#2dd4bf':'#f5b942';
-    roundRect(-62+off,-8+i*5,8,13,3);ctx.fill()});
+    ctx.moveTo(bx-5,by);ctx.lineTo(bx+5,by);ctx.lineTo(bx,by+11);ctx.closePath();ctx.fill()}
   ctx.restore();
-  if(!player.inCart&&dist(player.x,player.y,cart.x,cart.y)<420){
+  if(!SHOT&&!player.inCart&&dist(player.x,player.y,cart.x,cart.y)<420){
     ctx.font='bold 14px Georgia,serif';ctx.textAlign='center';
-    ctx.fillStyle='rgba(44,26,11,.75)';roundRect(s[0]-72,s[1]-86,144,26,13);ctx.fill();
-    ctx.fillStyle='#fff3d6';ctx.fillText('Ember-cart · press E',s[0],s[1]-68)}
+    ctx.fillStyle='rgba(44,26,11,.75)';roundRect(s[0]-72,s[1]-92,144,26,13);ctx.fill();
+    ctx.fillStyle='#fff3d6';ctx.fillText('Ember-cart · press E',s[0],s[1]-74)}
 }
 function drawBush(b){const s=w2s(b.x,b.y);
   if(s[0]<-60||s[0]>VW+60||s[1]<-60||s[1]>VH+40)return;
@@ -2766,8 +2803,9 @@ function drawLantern(l,t){const s=w2s(l.x,l.y);
   if(s[0]<-120||s[0]>VW+120||s[1]<-140||s[1]>VH+60)return;
   const H=l.summit?118:100;
   if(l.lit){const fl=.9+Math.sin(t*7+l.ph)*.1;
-    ellipse(s[0],s[1]+8,118*fl,42*fl,'rgba(245,185,66,.26)');
-    ellipse(s[0],s[1]+8,64*fl,23*fl,'rgba(255,220,130,.30)');
+    const nf=clamp(-Math.sin((dayT-.25)*6.283),0,1);
+    ellipse(s[0],s[1]+8,(118+70*nf)*fl,(42+24*nf)*fl,'rgba(245,185,66,'+(.26+.22*nf)+')');
+    ellipse(s[0],s[1]+8,64*fl,23*fl,'rgba(255,220,130,'+(.30+.25*nf)+')');
     ctx.fillStyle='rgba(255,220,130,.10)';ctx.beginPath();
     ctx.moveTo(s[0]-9,s[1]-H+16);ctx.lineTo(s[0]+9,s[1]-H+16);
     ctx.lineTo(s[0]+30,s[1]-H-150);ctx.lineTo(s[0]-30,s[1]-H-150);
@@ -2822,6 +2860,7 @@ function drawBeacon(b,t){const s=w2s(b.x,b.y);if(s[0]<-90||s[0]>VW+90||s[1]<-160
     if(rnd()<.35)particles.push({x:b.x+rr(-12,12),y:b.y-70,vx:rr(-14,14),vy:rr(-70,-34),
       life:rr(.6,1.2),t:0,color:'#f5b942',size:rr(2,4)})}
   else{ctx.fillStyle='#2c1a0b';ellipse(s[0],s[1]-40,17,6,'#2c1a0b')}
+  if(SHOT)return;
   ctx.font='bold 13px Georgia,serif';ctx.textAlign='center';
   ctx.fillStyle='rgba(44,26,11,.72)';const w=ctx.measureText(b.name).width+20;
   roundRect(s[0]-w/2,s[1]+28,w,24,12);ctx.fill();
@@ -2844,7 +2883,7 @@ function drawRoute(t){
     ctx.moveTo(b[0],b[1]+6);ctx.lineTo(b[0],b[1]-64);ctx.stroke();
     ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(b[0],b[1]-64);
     ctx.lineTo(b[0]+42,b[1]-52);ctx.lineTo(b[0],b[1]-40);ctx.closePath();ctx.fill();
-    if(label&&bannerT<=0){ctx.font='bold 15px Georgia,serif';ctx.textAlign='center';
+    if(label&&bannerT<=0&&!SHOT){ctx.font='bold 15px Georgia,serif';ctx.textAlign='center';
       const d=Math.round(dist(player.x,player.y,tx,ty)/10);
       const txt=label+' · '+d+'m',w=ctx.measureText(txt).width+22;
       ctx.fillStyle='rgba(44,26,11,.82)';roundRect(b[0]-w/2,b[1]-104,w,28,14);ctx.fill();
@@ -2930,6 +2969,25 @@ function drawMinimap(x,y,w,h,big){
 function clockLabel(){const mins=Math.floor(dayT*1440);
   return String(Math.floor(mins/60)).padStart(2,'0')+':'+String(mins%60).padStart(2,'0')}
 function drawHUD(t){
+  if(SHOT){ /* slim screenshot HUD: ~60% smaller, scene stays the subject */
+    panel(14,14,252,74,.82);
+    ctx.textAlign='left';ctx.fillStyle='#f5b942';ctx.font='bold 11px Georgia,serif';
+    ctx.fillText('◆ QUEST '+(Math.min(questIdx+1,QUESTS.length-1))+' / '+(QUESTS.length-1)+
+      '   ✦ VALE LIT '+valeLitPct()+'%',28,38);
+    ctx.fillStyle='#fff3d6';ctx.font='bold 19px Georgia,serif';
+    ctx.fillText(QUESTS[questIdx].title,28,64);
+    ctx.font='bold 12px Georgia,serif';ctx.fillStyle='#f3dfae';
+    ctx.fillText('✦ '+lanternsLit+'/'+lanterns.length+' lanterns  ◆ '+shardsGot+'/'+
+      shards.length+' shards  ♨ '+beaconsLit+'/3',28,82);
+    panel(VW-196,10,186,158,.6);
+    drawMinimap(VW-186,18,166,118,false);
+    ctx.font='bold 12.5px Georgia,serif';ctx.fillStyle='#fff3d6';
+    const ph=dayT<.25?'Night':dayT<.42?'Morning':dayT<.62?'Midday':dayT<.8?'Golden hour':'Dusk';
+    ctx.fillText((dayT<.25||dayT>.85?'☾ ':'☀ ')+clockLabel()+' · '+ph,VW-186,156);
+    panel(VW/2-300,VH-40,600,30,.55);
+    ctx.font='13px Georgia,serif';ctx.fillStyle='#f3dfae';ctx.textAlign='center';
+    ctx.fillText('WASD move · E interact · F gift / wave / dance · M map',VW/2,VH-20);
+    ctx.textAlign='left';return}
   // quest card
   panel(18,16,400,132);
   ctx.textAlign='left';ctx.fillStyle='#f5b942';ctx.font='bold 13px Georgia,serif';
@@ -3261,10 +3319,17 @@ function drawAtmosphere(t){
     const mainCtx=ctx;ctx=atmoCv.getContext('2d');
     ctx.clearRect(0,0,VW,VH);
     const grade=ctx.createLinearGradient(0,0,0,VH);
-    grade.addColorStop(0,'rgba(245,160,40,'+(.10+dusk*.15)+')');
-    grade.addColorStop(.55,'rgba(217,119,6,'+(dusk*.07)+')');
-    grade.addColorStop(1,'rgba(19,52,48,'+(.12+night*.16)+')');
+    grade.addColorStop(0,'rgba(245,160,40,'+(.14+dusk*.20)+')');
+    grade.addColorStop(.5,'rgba(217,119,6,'+(dusk*.09)+')');
+    grade.addColorStop(1,'rgba(10,64,58,'+(.20+night*.20)+')');
     ctx.fillStyle=grade;ctx.fillRect(0,0,VW,VH);
+    /* teal-vs-amber split tone: cool shadows, warm highlights */
+    ctx.save();ctx.globalCompositeOperation='overlay';
+    const split=ctx.createLinearGradient(0,0,VW,VH);
+    split.addColorStop(0,'rgba(255,176,66,.34)');
+    split.addColorStop(.55,'rgba(128,128,128,.05)');
+    split.addColorStop(1,'rgba(8,90,86,.40)');
+    ctx.fillStyle=split;ctx.fillRect(0,0,VW,VH);ctx.restore();
     if(night<.75){ctx.save();ctx.globalCompositeOperation='lighter';
       const ox=VW*.74,oy=-60;
       for(let i=0;i<6;i++){
@@ -3287,8 +3352,8 @@ function drawAtmosphere(t){
       ctx=keep}
     ctx.save();ctx.globalAlpha=.5;ctx.drawImage(grainCv,0,0,VW,VH);ctx.restore();
     const v=ctx.createRadialGradient(VW/2,VH*.46,VH*.36,VW/2,VH/2,VH*1.02);
-    v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(.72,'rgba(29,20,9,.14)');
-    v.addColorStop(1,'rgba(20,12,4,.46)');
+    v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(.68,'rgba(24,16,6,.20)');
+    v.addColorStop(1,'rgba(14,8,2,.60)');
     ctx.fillStyle=v;ctx.fillRect(0,0,VW,VH);
     ctx=mainCtx}
   ctx.drawImage(atmoCv,0,0);
@@ -3649,26 +3714,24 @@ loadProgress();
   const gotShards=n=>shards.slice(0,n).forEach(s=>s.got=true);
   const doneErrands=n=>{for(let i=0;i<n;i++)ERRANDS[i].state=2;errandsDone=n};
   if(DEMO==='hero'){
-    /* cover: dusk in Emberwick, Wren + Miso large in frame, the Lantern
-       Road burning behind them, quest + map + route all on screen */
+    /* cover: golden hour on the summit road — Wren, Miso and the cart
+       large in the foreground, the lit lantern path leading the eye up
+       to the Sunspire tower on its snow peak, slim HUD only */
     state='play';questIdx=4;gotShards(11);
     beacons.forEach(b=>b.lit=true);coins=148;doneErrands(3);
-    lanterns.forEach(l=>{l.lit=['village-mill','village-stones',
-      'village-windmill','village-harvest','mill-market'].includes(l.route)});
-    lanterns.filter(l=>l.route==='watch-sunspire').slice(0,5)
-      .forEach(l=>l.lit=true);
+    lanterns.forEach(l=>{l.lit=['village-mill','village-stones','village-windmill',
+      'village-harvest','mill-market','market-oasis','oasis-watch',
+      'watch-sunspire'].includes(l.route)});
     moths.slice(0,7).forEach(m=>m.got=true);mothsGot=7;
     sync();
-    /* thirds composition: Wren+Miso lower-left, cart mid-right, the lit
-       village->mill road receding diagonally to the upper right */
-    player.x=LM.village.x+470;player.y=LM.village.y+150;player.angle=-.6;
-    cart.x=player.x+158;cart.y=player.y+48;cart.angle=-.5;
-    fox.x=player.x-80;fox.y=player.y+40;fox.angle=.4;fox.petT=60;fox.happyT=60;
-    elder.x=LM.village.x+40;elder.y=LM.village.y+96;
+    ZOOM=1.88;
+    player.x=1636;player.y=2546;player.angle=-.55;
+    cart.x=player.x+118;cart.y=player.y+40;cart.angle=-.42;
+    fox.x=player.x-78;fox.y=player.y+46;fox.angle=-.35;fox.petT=60;fox.happyT=60;
+    elder.x=LM.village.x+120;elder.y=LM.village.y+70;
     rabbits.forEach((rb,i)=>{rb.x=900+i*60;rb.y=3300;rb.hx=rb.x;rb.hy=rb.y});
-    cam.x=player.x+92;cam.y=player.y-34;camLock=true;dayT=.805;weather='leaves';
-    showBanner('✦ THE LANTERN ROAD ✦',
-      lanternsLit+' of 40 lanterns lit — the vale wakes behind you',60);
+    cam.x=player.x+64;cam.y=player.y-96;camLock=true;dayT=.79;weather='leaves';
+    banner=null;toast=null;
   }
   else if(DEMO==='start'){state='start';dayT=.8;weather='leaves'}
   else if(DEMO==='game'){
@@ -3722,7 +3785,8 @@ loadProgress();
     inv.pumpkins=2;inv.berries=3;inv.honey=2;
     extra.crown=true;extra.tint=1;extra.photos=3;extra.wishes=2;
     hearts['Maris']=3;
-    player.inBoat=true;boat.x=4080;boat.y=2860;boat.angle=-.14;
+    ZOOM=1.82;
+    player.inBoat=true;boat.x=3962;boat.y=2796;boat.angle=-.14;
     boat.vx=120;boat.vy=-22;
     player.x=boat.x;player.y=boat.y;player.angle=boat.angle;player.speed=122;
     fox.x=boat.x+40;fox.y=boat.y-14;fox.angle=boat.angle;
@@ -3736,8 +3800,8 @@ loadProgress();
       particles.push({x:boat.x+o[0],y:boat.y+o[1],vx:0,vy:30,life:999,t:0,
         color:i%2?'#e88ca0':'#e2725b',size:8,kind:'heart'}));
     cart.x=3418;cart.y=3060;
-    cam.x=boat.x+40;cam.y=boat.y-40;camLock=true;dayT=.74;weather='clear';
-    say('Rowing Miso across Lake Seral — ducks in tow',30);
+    cam.x=boat.x-96;cam.y=boat.y-96;camLock=true;dayT=.76;weather='clear';
+    banner=null;toast=null;
   }else if(DEMO==='cozy'){
     /* warmth hero shot: dusk campfire, Miso mid-pet, villagers gathered,
        Pip's bubbles, cat, butterflies, pockets full of small kindnesses */
@@ -3769,6 +3833,21 @@ loadProgress();
         color:'#f5b942',size:16,kind:'note'}));
     cart.x=cf.x+460;cart.y=cf.y+120;
     cam.x=cf.x+14;cam.y=cf.y-26;camLock=true;dayT=.8;weather='leaves';
+  }else if(DEMO==='night'){
+    /* night wide shot: all 40 lanterns lit, their trail running from
+       Emberwick's lit windows up the mill road into the dark vale */
+    state='play';questIdx=4;gotShards(14);
+    beacons.forEach(b=>b.lit=true);coins=164;doneErrands(4);
+    lanterns.forEach(l=>l.lit=true);
+    moths.slice(0,12).forEach(m=>m.got=true);mothsGot=12;
+    sync();
+    ZOOM=1.28;
+    cart.x=1812;cart.y=2332;cart.angle=-.62;
+    player.x=cart.x;player.y=cart.y;player.inCart=true;player.angle=cart.angle;
+    fox.x=cart.x-72;fox.y=cart.y+52;fox.angle=-.5;fox.petT=60;fox.happyT=60;
+    elder.x=LM.village.x+90;elder.y=LM.village.y+40;
+    cam.x=cart.x+150;cam.y=cart.y-110;camLock=true;dayT=.02;weather='clear';
+    banner=null;toast=null;
   }else if(DEMO==='storm'){
     /* climax: ember storm at night over the lit Stone Circle beacon */
     state='play';questIdx=3;gotShards(8);
