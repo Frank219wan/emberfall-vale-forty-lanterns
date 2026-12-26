@@ -120,13 +120,11 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
   swing opposite the legs with real elbows, boots land with soft contact
   shadows. Miso got fur shading, a chest-fluff zigzag, ear tufts and paws.
   Still warm storybook, never uncanny.
-- **Painterly art pass**: watercolour washes and broken brush strokes over the
-  vale floor, a three-layer parallax horizon (ridges, pine line, low sun, mist)
-  dissolving into the ground, volumetric god-rays, drifting mist bands, dusk
-  fireflies and a warm colour grade. Trees are layered canopies with shadow
-  bellies and golden rim light; houses gained timber framing, shingled roofs,
-  dormers, flower boxes and curling chimney smoke. HUD panels are parchment-
-  grained wood with corner diamonds and drop shadows.
+- **Pixel-art rendering pipeline**: the world is painted in code, downsampled
+  to a 320x180 frame, palette-quantised to a limited retro palette, then scaled
+  back up with nearest-neighbour — chunky 4x4 pixels, hard edges, no smoothing.
+  HUD panels are stepped-corner pixel frames with monospace type; the lantern
+  road, timber houses and layered tree canopies all read as crisp pixel art.
 - **HUD**: quest card with objective progress bar, lantern/shard/beacon/landmark/
   errand/coin counters, event banners, stamina bar, clock with day-progress bar,
   weather, interact prompts and dialogue boxes. Hero start screen, pause, and a

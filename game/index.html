@@ -6,13 +6,13 @@
 <title>Emberfall Vale — Forty Lanterns to Dawn</title>
 <style>
   html,body{margin:0;padding:0;height:100%;background:#1d1409;overflow:hidden;
-    font-family:Georgia,'Times New Roman',serif;color:#fff7e6}
+    font-family:'Courier New',ui-monospace,monospace;color:#fff7e6}
   #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
     background:radial-gradient(120% 120% at 50% 20%,#3a2410 0%,#1d1409 70%)}
-  canvas{display:block;border-radius:10px;box-shadow:0 24px 80px rgba(0,0,0,.65),0 0 0 3px #6b4423,0 0 0 6px #2c1a0b;
+  canvas{display:block;border-radius:0;box-shadow:0 24px 80px rgba(0,0,0,.65),0 0 0 4px #2c1a0b,0 0 0 8px #6b4423;
     cursor:crosshair;max-width:100vw;max-height:100vh;
-    /* Hand-painted grade: restrained pigment, warm paper, soft edges */
-    filter:saturate(.84) contrast(.97) brightness(1.03) sepia(.14)}
+    /* Pixel-art pipeline: world renders at 320x180, nearest-neighbour up */
+    image-rendering:pixelated;image-rendering:crisp-edges}
 </style>
 </head>
 <body>
@@ -22,7 +22,7 @@
 /* ============================================================
    EMBERFALL VALE — Forty Lanterns to Dawn
    An original open-world adventure in one self-contained file.
-   Explore a hand-painted vale on foot or by ember-cart. Every
+   Explore a pixel-art vale on foot or by ember-cart. Every
    road lantern you pass catches your light and stays lit — the
    vale visibly changes behind you. Gather 24 ember shards, run
    6 villager errands, light the three beacons and the 8 summit
@@ -50,6 +50,32 @@
      synthesis via WebAudio, pause, win screen
    ============================================================ */
 const cv=document.getElementById('game');let ctx=cv.getContext('2d');
+/* PIXEL-ART PIPELINE: the world is painted to a full-size scene canvas,
+   downsampled to 320x180, palette-quantised to a limited retro palette,
+   then blitted back up with nearest-neighbour so every pixel is a chunky
+   4x4 block. HUD/menus draw afterwards at full resolution in pixel style. */
+const sceneCv=document.createElement('canvas');sceneCv.width=1280;sceneCv.height=720;
+const sceneCtx=sceneCv.getContext('2d');
+const pixCv=document.createElement('canvas');pixCv.width=320;pixCv.height=180;
+const pixCtx=pixCv.getContext('2d');pixCtx.imageSmoothingEnabled=true;
+const PX_LUT=new Uint8ClampedArray(256);
+for(let i=0;i<256;i++)PX_LUT[i]=Math.round(Math.round(i/51)*51);
+function pixelBlit(screenCtx){
+  pixCtx.drawImage(sceneCv,0,0,320,180);
+  const img=pixCtx.getImageData(0,0,320,180),d=img.data;
+  for(let i=0;i<d.length;i+=4){
+    let r=d[i],g=d[i+1],b=d[i+2];
+    const mx=Math.max(r,g,b),mn=Math.min(r,g,b),mid=(mx+mn)/2;
+    r=mid+(r-mid)*1.22;g=mid+(g-mid)*1.22;b=mid+(b-mid)*1.22;
+    d[i]=PX_LUT[Math.max(0,Math.min(255,r|0))];
+    d[i+1]=PX_LUT[Math.max(0,Math.min(255,g|0))];
+    d[i+2]=PX_LUT[Math.max(0,Math.min(255,b|0))];
+  }
+  pixCtx.putImageData(img,0,0);
+  screenCtx.imageSmoothingEnabled=false;
+  screenCtx.drawImage(pixCv,0,0,1280,720);
+  screenCtx.imageSmoothingEnabled=true;
+}
 const VW=1280,VH=720,WORLD_W=5200,WORLD_H=3800;
 let ZOOM=1.52;   // Round-2 visual overhaul: big subjects, dense frame
 const params=new URLSearchParams(location.search);
@@ -697,7 +723,7 @@ function drawHeartShape(x,y,s,color){ctx.save();ctx.translate(x,y);ctx.scale(s,s
 function drawBubble(ent){
   if(!ent.bubble||!(ent.bubbleT>0))return;
   const s=w2s(ent.x,ent.y);if(s[0]<-160||s[0]>VW+160||s[1]<-120||s[1]>VH+40)return;
-  ctx.font='bold 13.5px Georgia,serif';
+  ctx.font='bold 13.5px "Courier New",monospace';
   const w=Math.min(300,ctx.measureText(ent.bubble).width+24);
   const bx=clamp(s[0]-w/2,10,VW-w-10),by=s[1]-138;
   ctx.fillStyle='rgba(255,248,230,.96)';roundRect(bx,by,w,32,16);ctx.fill();
@@ -780,7 +806,7 @@ function drawFox(t){const s=w2s(fox.x,fox.y);
       ctx.fillStyle='#f5b942';ctx.beginPath();ctx.arc(cx2,cy2,2,0,6.29);ctx.fill()}}
   ctx.restore();
   if(!SHOT&&dist(player.x,player.y,fox.x,fox.y)<430){
-    ctx.font='bold 13px Georgia,serif';ctx.textAlign='center';
+    ctx.font='bold 13px "Courier New",monospace';ctx.textAlign='center';
     const label='Miso ♥';const w=ctx.measureText(label).width+16;
     ctx.fillStyle='rgba(44,26,11,.66)';roundRect(s[0]-w/2,s[1]-66-bounce,w,22,11);ctx.fill();
     ctx.fillStyle='#ffd9a8';ctx.fillText(label,s[0],s[1]-51-bounce);ctx.textAlign='left'}}
@@ -809,9 +835,9 @@ function drawCat(t){const s=w2s(cat.x,cat.y);
   ctx.stroke();
   ctx.fillStyle='#e88ca0';ctx.beginPath();ctx.arc(28,-4,2.2,0,6.29);ctx.fill();
   ctx.restore();
-  if(sleeping){ctx.font='italic bold 15px Georgia,serif';ctx.fillStyle='rgba(255,243,214,.9)';
+  if(sleeping){ctx.font='bold 15px "Courier New",monospace';ctx.fillStyle='rgba(255,243,214,.9)';
     ctx.fillText('z',s[0]+24,s[1]-30-Math.sin(t*1.8)*3);
-    ctx.font='italic bold 19px Georgia,serif';
+    ctx.font='bold 19px "Courier New",monospace';
     ctx.fillText('z',s[0]+36,s[1]-46-Math.sin(t*1.8+1)*3)}}
 function drawDuck(dk,t){const s=w2s(dk.x,dk.y);
   if(s[0]<-50||s[0]>VW+50||s[1]<-50||s[1]>VH+50)return;
@@ -977,7 +1003,7 @@ function drawSnowman(t){const s=w2s(snowmanSpot.x,snowmanSpot.y);
   if(snowmanSpot.stage===0){
     ctx.fillStyle='rgba(255,255,255,.75)';ctx.beginPath();
     ctx.ellipse(s[0],s[1]+14,34,12,0,0,6.29);ctx.fill();
-    if(!SHOT){ctx.font='bold 13px Georgia,serif';ctx.textAlign='center';
+    if(!SHOT){ctx.font='bold 13px "Courier New",monospace';ctx.textAlign='center';
     ctx.fillStyle='rgba(44,26,11,.66)';roundRect(s[0]-62,s[1]-34,124,24,12);ctx.fill();
     ctx.fillStyle='#fff3d6';ctx.fillText('perfect snowman snow',s[0],s[1]-18);
     ctx.textAlign='left'}return}
@@ -1057,7 +1083,7 @@ function drawWarmGround(t){
     ctx.strokeStyle='rgba(255,248,230,.85)';ctx.lineWidth=1.8;ctx.beginPath();
     ctx.moveTo(a[0]+54,a[1]-58);
     ctx.quadraticCurveTo((a[0]+b[0])/2,(a[1]+b[1])/2-30,b[0],b[1]);ctx.stroke();
-    if(fishing.phase==='bite'){ctx.font='bold 34px Georgia,serif';ctx.textAlign='center';
+    if(fishing.phase==='bite'){ctx.font='bold 34px "Courier New",monospace';ctx.textAlign='center';
       ctx.fillStyle='#f5b942';ctx.fillText('!',b[0],b[1]-34-Math.abs(Math.sin(t*9))*8);
       ctx.textAlign='left'}}}
 
@@ -1363,7 +1389,7 @@ function drawExtraGround(t){
   if(gs[0]>-340&&gs[0]<VW+60&&gs[1]>-220&&gs[1]<VH+60){
     ctx.fillStyle='#7a5230';roundRect(gs[0]-14,gs[1]-16,252,158,18);ctx.fill();
     ctx.strokeStyle='#5e3c1e';ctx.lineWidth=4;ctx.stroke();
-    ctx.font='bold 14px Georgia,serif';ctx.textAlign='center';
+    ctx.font='bold 14px "Courier New",monospace';ctx.textAlign='center';
     ctx.fillStyle='rgba(44,26,11,.78)';roundRect(gs[0]+34,gs[1]-52,156,27,13);ctx.fill();
     ctx.fillStyle='#fff3d6';ctx.fillText('Wren’s little garden',gs[0]+112,gs[1]-34);
     ctx.textAlign='left';
@@ -1399,7 +1425,7 @@ function drawExtraGround(t){
             ctx.arc(s[0]+p[0],s[1]+p[1],6,0,6.29);ctx.fill();
             ctx.fillStyle='rgba(255,243,214,.8)';ctx.beginPath();
             ctx.arc(s[0]+p[0]-2,s[1]+p[1]-2,1.8,0,6.29);ctx.fill()})}
-        if(g.stage===3){ctx.font='bold 15px Georgia,serif';ctx.textAlign='center';
+        if(g.stage===3){ctx.font='bold 15px "Courier New",monospace';ctx.textAlign='center';
           ctx.fillStyle='#ffe9a8';
           ctx.fillText('✦ ready ✦',s[0],s[1]-36+Math.sin(t*3+i)*2.4);
           ctx.textAlign='left'}}})}
@@ -1414,7 +1440,7 @@ function drawExtraGround(t){
      for(let i=0;i<9;i++){const a=i/9*6.283;
        ctx.fillStyle=i%2?'#7d6f5e':'#94836c';ctx.beginPath();
        ctx.ellipse(s[0]+Math.cos(a)*122,s[1]+6+Math.sin(a)*52,17,11,0,0,6.29);ctx.fill()}
-     ctx.font='bold 14px Georgia,serif';ctx.textAlign='center';
+     ctx.font='bold 14px "Courier New",monospace';ctx.textAlign='center';
      ctx.fillStyle='rgba(44,26,11,.72)';roundRect(s[0]-74,s[1]-92,148,27,13);ctx.fill();
      ctx.fillStyle='#fff3d6';ctx.fillText('Ember spring · soak',s[0],s[1]-74);
      ctx.textAlign='left'}}
@@ -1436,7 +1462,7 @@ function drawExtraGround(t){
        ctx.lineTo(s[0]+off,s[1]-82+ph);ctx.stroke()}
      ellipse(s[0],s[1]+104,104,30,'rgba(74,163,160,.75)');
      ellipse(s[0],s[1]+100,74,20,'rgba(190,232,226,.8)');
-     ctx.font='bold 14px Georgia,serif';ctx.textAlign='center';
+     ctx.font='bold 14px "Courier New",monospace';ctx.textAlign='center';
      ctx.fillStyle='rgba(44,26,11,.72)';roundRect(s[0]-82,s[1]-168,164,27,13);ctx.fill();
      ctx.fillStyle='#fff3d6';ctx.fillText('Rainbow Falls',s[0],s[1]-150);
      ctx.textAlign='left'}}
@@ -1448,7 +1474,7 @@ function drawExtraGround(t){
     ctx.ellipse(s[0],s[1]+6,26,10,0,Math.PI,0);ctx.fill();
     const tw=.5+.5*Math.sin(t*3.4+i*2);
     ctx.fillStyle='rgba(255,233,168,'+(.45+.55*tw)+')';
-    ctx.font='bold 19px Georgia,serif';ctx.textAlign='center';
+    ctx.font='bold 19px "Courier New",monospace';ctx.textAlign='center';
     ctx.fillText('✦',s[0]-16,s[1]-16-tw*6);ctx.fillText('✦',s[0]+18,s[1]-26+tw*5);
     ctx.textAlign='left'});
   /* snowball pile */
@@ -1466,7 +1492,7 @@ function drawExtraGround(t){
      ctx.beginPath();ctx.moveTo(s[0]-52,s[1]+34);ctx.lineTo(s[0]-52,s[1]-52);
      ctx.lineTo(s[0]+52,s[1]-52);ctx.lineTo(s[0]+52,s[1]+34);ctx.stroke();
      ctx.fillStyle='rgba(44,26,11,.78)';roundRect(s[0]-76,s[1]-92,152,28,14);ctx.fill();
-     ctx.font='bold 14px Georgia,serif';ctx.textAlign='center';ctx.fillStyle='#fff3d6';
+     ctx.font='bold 14px "Courier New",monospace';ctx.textAlign='center';ctx.fillStyle='#fff3d6';
      ctx.fillText('📷 Lake viewpoint',s[0],s[1]-73);ctx.textAlign='left'}}
 }
 function drawBeehive(t){const s=w2s(beehive.x,beehive.y);
@@ -1499,7 +1525,7 @@ function drawCraftStump(t){const s=w2s(craftStump.x,craftStump.y);
     ctx.beginPath();ctx.arc(s[0]+Math.cos(a)*27,s[1]-12+Math.sin(a)*11,6.4,0,6.29);ctx.fill();
     ctx.fillStyle='#f5b942';ctx.beginPath();
     ctx.arc(s[0]+Math.cos(a)*27,s[1]-12+Math.sin(a)*11,2.4,0,6.29);ctx.fill()}
-  if(!SHOT){ctx.font='bold 13.5px Georgia,serif';ctx.textAlign='center';
+  if(!SHOT){ctx.font='bold 13.5px "Courier New",monospace';ctx.textAlign='center';
   ctx.fillStyle='rgba(44,26,11,.72)';roundRect(s[0]-72,s[1]-70,144,26,13);ctx.fill();
   ctx.fillStyle='#fff3d6';ctx.fillText('Craft stump · crowns',s[0],s[1]-53);
   ctx.textAlign='left'}}
@@ -1511,7 +1537,7 @@ function drawDyePots(t){const s=w2s(dyePots.x,dyePots.y);
     ctx.fillStyle=tn[2];ctx.beginPath();ctx.ellipse(px,py-8,14,6.4,0,0,6.29);ctx.fill();
     if(i===extra.tint){ctx.strokeStyle='#ffe9a8';ctx.lineWidth=3;
       ctx.beginPath();ctx.ellipse(px,py+4,21,24,0,0,6.29);ctx.stroke()}});
-  if(!SHOT){ctx.font='bold 13.5px Georgia,serif';ctx.textAlign='center';
+  if(!SHOT){ctx.font='bold 13.5px "Courier New",monospace';ctx.textAlign='center';
   ctx.fillStyle='rgba(44,26,11,.72)';roundRect(s[0]-86,s[1]-66,172,26,13);ctx.fill();
   ctx.fillStyle='#fff3d6';ctx.fillText('Lantern dye pots',s[0],s[1]-49);
   ctx.textAlign='left'}}
@@ -1543,7 +1569,7 @@ function drawBoat(t){const s=w2s(boat.x,boat.y);
   ctx.lineTo(94,-36+Math.sin(t*5)*3);ctx.lineTo(66,-27);ctx.closePath();ctx.fill();
   ctx.restore();
   if(!player.inBoat&&dist(player.x,player.y,boat.dockX,boat.dockY)<460){
-    ctx.font='bold 14px Georgia,serif';ctx.textAlign='center';
+    ctx.font='bold 14px "Courier New",monospace';ctx.textAlign='center';
     ctx.fillStyle='rgba(44,26,11,.75)';roundRect(s[0]-86,s[1]-86,172,27,13);ctx.fill();
     ctx.fillStyle='#fff3d6';ctx.fillText('Little rowboat · press E',s[0],s[1]-68);
     ctx.textAlign='left'}}
@@ -1577,7 +1603,7 @@ function drawTelescope(t){const s=w2s(telescope.x,telescope.y);
   ctx.fillStyle='#f5b942';ctx.fillRect(58,-15,14,30);ctx.fillRect(-20,-9,10,18);
   ctx.fillStyle='#2dd4bf';ctx.beginPath();ctx.arc(74,0,8,0,6.29);ctx.fill();
   ctx.restore();
-  if(!SHOT){ctx.font='bold 13.5px Georgia,serif';ctx.textAlign='center';
+  if(!SHOT){ctx.font='bold 13.5px "Courier New",monospace';ctx.textAlign='center';
   ctx.fillStyle='rgba(44,26,11,.72)';roundRect(s[0]-70,s[1]-86,140,26,13);ctx.fill();
   ctx.fillStyle='#fff3d6';ctx.fillText('Vale telescope',s[0],s[1]-69);
   ctx.textAlign='left'}}
@@ -1597,7 +1623,7 @@ function drawBandSpot(t){const s=w2s(bandSpot.x,bandSpot.y);
   ctx.fillStyle='#6b4423';ctx.fillRect(-4,-48,8,34);
   ctx.fillStyle='#2c1a0b';ctx.beginPath();ctx.arc(0,4,8,0,6.29);ctx.fill();
   ctx.restore();
-  if(!SHOT){ctx.font='bold 13.5px Georgia,serif';ctx.textAlign='center';
+  if(!SHOT){ctx.font='bold 13.5px "Courier New",monospace';ctx.textAlign='center';
   ctx.fillStyle='rgba(44,26,11,.72)';roundRect(s[0]-82,s[1]-92,164,26,13);ctx.fill();
   ctx.fillStyle='#fff3d6';ctx.fillText('♪ Market band corner',s[0],s[1]-75);
   ctx.textAlign='left'};
@@ -1612,9 +1638,9 @@ function drawHideSign(t){const s=w2s(hideSign.x,hideSign.y);
   ctx.fillStyle='#6b4423';ctx.fillRect(s[0]-5,s[1]-44,10,76);
   ctx.fillStyle='#dcb877';roundRect(s[0]-66,s[1]-78,132,40,10);ctx.fill();
   ctx.strokeStyle='#8a6a45';ctx.lineWidth=3;ctx.stroke();
-  ctx.font='bold 15px Georgia,serif';ctx.textAlign='center';ctx.fillStyle='#4a3220';
+  ctx.font='bold 15px "Courier New",monospace';ctx.textAlign='center';ctx.fillStyle='#4a3220';
   ctx.fillText('Hide & seek!',s[0],s[1]-60);
-  ctx.font='12.5px Georgia,serif';ctx.fillText('Pip plays here',s[0],s[1]-44);
+  ctx.font='12.5px "Courier New",monospace';ctx.fillText('Pip plays here',s[0],s[1]-44);
   ctx.textAlign='left'}
 function drawUmbrellaStand(t){const s=w2s(umbrellaStand.x,umbrellaStand.y);
   if(s[0]<-80||s[0]>VW+80||s[1]<-110||s[1]>VH+70)return;
@@ -1672,10 +1698,10 @@ function drawExtraOverlays(t){
         i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();
       pts.forEach(p=>{ctx.fillStyle='#ffe9a8';ctx.beginPath();
         ctx.arc(VW/2+p[0],VH/2-16+p[1],5.4,0,6.29);ctx.fill()});
-      ctx.font='italic bold 21px Georgia,serif';ctx.textAlign='center';
+      ctx.font='bold 21px "Courier New",monospace';ctx.textAlign='center';
       ctx.fillStyle='#fff3d6';
       ctx.fillText('✦ The Lantern constellation ✦',VW/2,VH/2+196)}
-    else{ctx.font='italic bold 21px Georgia,serif';ctx.textAlign='center';
+    else{ctx.font='bold 21px "Courier New",monospace';ctx.textAlign='center';
       ctx.fillStyle='#fff3d6';
       ctx.fillText('The whole vale, waving back',VW/2,VH/2+196)}
     ctx.textAlign='left';ctx.restore()}
@@ -1684,7 +1710,7 @@ function drawExtraOverlays(t){
     ctx.fillRect(0,0,VW,VH);
     ctx.strokeStyle='rgba(255,248,230,.95)';ctx.lineWidth=18;
     ctx.strokeRect(26,26,VW-52,VH-52);
-    ctx.font='italic bold 24px Georgia,serif';ctx.textAlign='center';
+    ctx.font='bold 24px "Courier New",monospace';ctx.textAlign='center';
     ctx.fillStyle='#4a3220';
     ctx.fillText('— Lake Seral, with everyone posing —',VW/2,VH-52);
     ctx.textAlign='left'}
@@ -2603,7 +2629,7 @@ function drawLandmark(l,t){const s=w2s(l.x,l.y);if(s[0]<-260||s[0]>VW+260||s[1]<
     ctx.strokeStyle='#fff3d6';ctx.lineWidth=5;ctx.strokeRect(-32,-6,64,62);
     ctx.beginPath();ctx.moveTo(-32,-6);ctx.lineTo(32,56);ctx.moveTo(32,-6);ctx.lineTo(-32,56);ctx.stroke();
     ctx.fillStyle='#f5b942';ctx.beginPath();ctx.arc(0,-92,17,0,6.29);ctx.fill();
-    ctx.fillStyle='#7c2d18';ctx.font='bold 19px Georgia,serif';ctx.textAlign='center';
+    ctx.fillStyle='#7c2d18';ctx.font='bold 19px "Courier New",monospace';ctx.textAlign='center';
     ctx.fillText('✦',0,-85);
     [[-196,'#0f766e'],[196,'#d97706']].forEach(tn=>{
       ctx.fillStyle=tn[1];ctx.beginPath();ctx.moveTo(tn[0]-58,58);ctx.lineTo(tn[0],-58);
@@ -2623,7 +2649,7 @@ function drawLandmark(l,t){const s=w2s(l.x,l.y);if(s[0]<-260||s[0]>VW+260||s[1]<
   if(!SHOT&&discovered.has(l.id)&&dist(player.x,player.y,l.x,l.y)<760){
     const plateY={hollow:-336,watch:-238,market:-154,harvest:-198,crystal:-226,
       lake:-214,mill:-198,windmill:-198,stones:-158,oasis:-140,sunspire:-430}[l.id]||-178;
-    ctx.font='bold 17px Georgia,serif';const w=ctx.measureText(l.name).width+26;
+    ctx.font='bold 17px "Courier New",monospace';const w=ctx.measureText(l.name).width+26;
     ctx.fillStyle='rgba(44,26,11,.78)';roundRect(s[0]-w/2,s[1]+plateY,w,30,15);ctx.fill();
     ctx.strokeStyle='rgba(245,185,66,.8)';ctx.lineWidth=1.5;ctx.stroke();
     ctx.fillStyle='#fff3d6';ctx.textAlign='center';ctx.fillText(l.name,s[0],s[1]+plateY+21)}
@@ -2799,7 +2825,7 @@ function drawPerson(x,y,opt){
     ctx.fillStyle='#b4532a';ctx.beginPath();ctx.moveTo(lx-7.5,ly-8);
     ctx.lineTo(lx,ly-14);ctx.lineTo(lx+7.5,ly-8);ctx.closePath();ctx.fill()}
   ctx.restore();
-  if(opt.name&&!SHOT){ctx.font='bold 14px Georgia,serif';const w=ctx.measureText(opt.name).width+18;
+  if(opt.name&&!SHOT){ctx.font='bold 14px "Courier New",monospace';const w=ctx.measureText(opt.name).width+18;
     ctx.fillStyle='rgba(44,26,11,.72)';roundRect(s[0]-w/2,s[1]-104*sc-bob,w,24,12);ctx.fill();
     ctx.fillStyle='#fff3d6';ctx.textAlign='center';ctx.fillText(opt.name,s[0],s[1]-87*sc-bob)}
 }
@@ -2884,7 +2910,7 @@ function drawCart(){
     ctx.moveTo(bx-5,by);ctx.lineTo(bx+5,by);ctx.lineTo(bx,by+11);ctx.closePath();ctx.fill()}
   ctx.restore();
   if(!SHOT&&!player.inCart&&dist(player.x,player.y,cart.x,cart.y)<420){
-    ctx.font='bold 14px Georgia,serif';ctx.textAlign='center';
+    ctx.font='bold 14px "Courier New",monospace';ctx.textAlign='center';
     ctx.fillStyle='rgba(44,26,11,.75)';roundRect(s[0]-72,s[1]-92,144,26,13);ctx.fill();
     ctx.fillStyle='#fff3d6';ctx.fillText('Ember-cart · press E',s[0],s[1]-74)}
 }
@@ -2958,7 +2984,7 @@ function drawBeacon(b,t){const s=w2s(b.x,b.y);if(s[0]<-90||s[0]>VW+90||s[1]<-160
       life:rr(.6,1.2),t:0,color:'#f5b942',size:rr(2,4)})}
   else{ctx.fillStyle='#2c1a0b';ellipse(s[0],s[1]-40,17,6,'#2c1a0b')}
   if(SHOT)return;
-  ctx.font='bold 13px Georgia,serif';ctx.textAlign='center';
+  ctx.font='bold 13px "Courier New",monospace';ctx.textAlign='center';
   ctx.fillStyle='rgba(44,26,11,.72)';const w=ctx.measureText(b.name).width+20;
   roundRect(s[0]-w/2,s[1]+28,w,24,12);ctx.fill();
   ctx.fillStyle=b.lit?'#f5b942':'#fff3d6';ctx.fillText(b.name+(b.lit?' · lit':''),s[0],s[1]+44)}
@@ -2980,7 +3006,7 @@ function drawRoute(t){
     ctx.moveTo(b[0],b[1]+6);ctx.lineTo(b[0],b[1]-64);ctx.stroke();
     ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(b[0],b[1]-64);
     ctx.lineTo(b[0]+42,b[1]-52);ctx.lineTo(b[0],b[1]-40);ctx.closePath();ctx.fill();
-    if(label&&bannerT<=0&&!SHOT){ctx.font='bold 15px Georgia,serif';ctx.textAlign='center';
+    if(label&&bannerT<=0&&!SHOT){ctx.font='bold 15px "Courier New",monospace';ctx.textAlign='center';
       const d=Math.round(dist(player.x,player.y,tx,ty)/10);
       const txt=label+' · '+d+'m',w=ctx.measureText(txt).width+22;
       ctx.fillStyle='rgba(44,26,11,.82)';roundRect(b[0]-w/2,b[1]-104,w,28,14);ctx.fill();
@@ -2993,30 +3019,21 @@ function drawRoute(t){
 }
 /* ============================== DRAW: HUD & MAPS ============================== */
 function panel(x,y,w,h,alpha){
-  /* a scrap of parchment pinned to the screen: warm paper fill,
-     visible fibre grain, and a hand-inked wobbly edge (drawn twice,
-     slightly off-register, like a brush retraced) */
-  const seed=99+Math.floor(x)*3+Math.floor(y);
+  /* chunky pixel panel: hard stepped corners, 4px ink border, flat fill,
+     offset block shadow — no curves, no gradients */
+  x=Math.round(x/4)*4;y=Math.round(y/4)*4;w=Math.round(w/4)*4;h=Math.round(h/4)*4;
+  const a=alpha||.88;
   ctx.save();
-  ctx.fillStyle='rgba(43,29,16,.35)';
-  wobblyRect(x+3,y+5,w,h,seed+1);ctx.fill();
-  const g=ctx.createLinearGradient(x,y,x+w*.3,y+h);
-  g.addColorStop(0,'rgba(66,48,28,'+(alpha||.86)+')');
-  g.addColorStop(.55,'rgba(54,38,22,'+(alpha||.86)+')');
-  g.addColorStop(1,'rgba(44,30,17,'+Math.min(1,(alpha||.86)+.05)+')');
-  ctx.fillStyle=g;wobblyRect(x,y,w,h,seed);ctx.fill();
-  ctx.save();wobblyRect(x,y,w,h,seed);ctx.clip();
-  if(w>140)brushStrokes(seed,Math.floor(w*h/5200),
-    [x,y,w,h],['#e8d3a2','#a87f4e','#6d4f2c'],40,.07);
-  /* pigment pooling at the lower edge, watercolour-style */
-  const pool=ctx.createLinearGradient(0,y+h-26,0,y+h);
-  pool.addColorStop(0,'rgba(30,18,8,0)');pool.addColorStop(1,'rgba(30,18,8,.28)');
-  ctx.fillStyle=pool;ctx.fillRect(x,y+h-26,w,26);
-  ctx.restore();
-  ctx.strokeStyle='rgba(214,178,116,.75)';ctx.lineWidth=1.7;ctx.lineCap='round';
-  wobblyRect(x,y,w,h,seed);ctx.stroke();
-  ctx.strokeStyle='rgba(232,211,162,.30)';ctx.lineWidth=1;
-  wobblyRect(x+3.5,y+3,w-7,h-6,seed+5);ctx.stroke();
+  ctx.fillStyle='rgba(20,12,4,.55)';
+  ctx.fillRect(x+8,y+8,w,h);
+  ctx.fillStyle='rgba(38,26,14,'+a+')';
+  ctx.fillRect(x+4,y,w-8,h);ctx.fillRect(x,y+4,w,h-8);
+  ctx.fillStyle='rgba(58,40,20,'+a+')';
+  ctx.fillRect(x+4,y+4,w-8,8);
+  ctx.strokeStyle='#d9a441';ctx.lineWidth=4;
+  ctx.strokeRect(x+2,y+2,w-4,h-4);
+  ctx.fillStyle='#d9a441';
+  [[x,y],[x+w-8,y],[x,y+h-8],[x+w-8,y+h-8]].forEach(c=>ctx.fillRect(c[0],c[1],8,8));
   ctx.restore()}
 function drawMinimap(x,y,w,h,big){
   ctx.save();roundRect(x,y,w,h,big?22:14);ctx.clip();
@@ -3039,7 +3056,7 @@ function drawMinimap(x,y,w,h,big){
     ctx.fillStyle=known?'#b4532a':'rgba(44,26,11,.45)';
     ctx.beginPath();ctx.arc(sx(l.x),sy(l.y),big?8:5,0,6.29);ctx.fill();
     ctx.fillStyle='#fff3d6';ctx.beginPath();ctx.arc(sx(l.x),sy(l.y),big?3.4:2.2,0,6.29);ctx.fill();
-    if(big){ctx.font='bold 17px Georgia,serif';ctx.textAlign='center';
+    if(big){ctx.font='bold 17px "Courier New",monospace';ctx.textAlign='center';
       ctx.fillStyle='rgba(255,243,214,.92)';
       const tw=ctx.measureText(l.name).width+16;
       roundRect(sx(l.x)-tw/2,sy(l.y)-34,tw,25,12);ctx.fill();
@@ -3070,71 +3087,71 @@ function drawHUD(t){
     const ph=dayT<.25?'Night':dayT<.42?'Morning':dayT<.62?'Midday':dayT<.8?'Golden hour':'Dusk';
     /* top-left: quest card + lantern-road pips */
     panel(14,14,308,104,.88);
-    ctx.textAlign='left';ctx.fillStyle='#f5b942';ctx.font='bold 12.5px Georgia,serif';
+    ctx.textAlign='left';ctx.fillStyle='#f5b942';ctx.font='bold 12.5px "Courier New",monospace';
     ctx.fillText('◆ QUEST '+(Math.min(questIdx+1,QUESTS.length-1))+' / '+(QUESTS.length-1)+
       '    ✦ VALE LIT '+valeLitPct()+'%',30,40);
-    ctx.fillStyle='#fff3d6';ctx.font='bold 23px Georgia,serif';
+    ctx.fillStyle='#fff3d6';ctx.font='bold 20px "Courier New",monospace';
     ctx.fillText(QUESTS[questIdx].title,30,70);
-    ctx.font='bold 13.5px Georgia,serif';ctx.fillStyle='#f3dfae';
-    ctx.fillText('✦ '+lanternsLit+'/'+lanterns.length+' lanterns  ◆ '+shardsGot+'/'+
-      shards.length+' shards  ♨ '+beaconsLit+'/3',30,94);
+    ctx.font='bold 13.5px "Courier New",monospace';ctx.fillStyle='#f3dfae';
+    ctx.fillText('✦ '+lanternsLit+'/'+lanterns.length+' lanterns ◆ '+shardsGot+'/'+
+      shards.length+' shards ♨ '+beaconsLit+'/3',30,94);
     for(let i=0;i<lanterns.length;i++){const px=32+i*7.1;
       ctx.fillStyle=lanterns[i].lit?'#ffd76a':'rgba(255,243,214,.25)';
       ctx.beginPath();ctx.arc(px,108,2.6,0,6.29);ctx.fill()}
     /* top-centre: compass strip with objective diamond */
     const tgt=questTarget();
     panel(VW/2-210,14,420,44,.78);
-    ctx.font='bold 15px Georgia,serif';ctx.textAlign='center';ctx.fillStyle='#f3dfae';
+    ctx.font='bold 15px "Courier New",monospace';ctx.textAlign='center';ctx.fillStyle='#f3dfae';
     ['W','NW','N','NE','E','SE','S','SW'].forEach((d,i)=>{
       const da=((i/8*6.283-Math.PI)-player.angle+Math.PI*3)%(Math.PI*2)-Math.PI;
       if(Math.abs(da)<1.15)ctx.fillText(d,VW/2+da*168,43)});
     if(tgt){const qa=((Math.atan2(tgt.y-player.y,tgt.x-player.x)-player.angle)
         +Math.PI*3)%(Math.PI*2)-Math.PI;
-      ctx.fillStyle='#f5b942';ctx.font='bold 20px Georgia,serif';
+      ctx.fillStyle='#f5b942';ctx.font='bold 20px "Courier New",monospace';
       ctx.fillText('◆',VW/2+clamp(qa,-1.2,1.2)*168,44)}
     /* hero cover only: a small hand-lettered title, inked straight
        onto the scene with a brush underline — no banner */
     if(DEMO==='hero'){
       ctx.save();ctx.translate(VW/2,96);ctx.rotate(-.008);
       ctx.textAlign='center';
-      ctx.fillStyle='rgba(43,29,16,.55)';ctx.font='italic 600 31px Georgia,serif';
-      ctx.fillText('Emberfall Vale',1.5,1.5);
-      ctx.fillStyle='#f7ecd2';
-      ctx.fillText('Emberfall Vale',0,0);
+      ctx.fillStyle='#2c1a0b';ctx.font='bold 40px "Courier New",monospace';
+      ctx.fillText('EMBERFALL VALE',4,4);
+      ctx.fillStyle='#ffd76a';
+      ctx.fillText('EMBERFALL VALE',0,0);
       ctx.strokeStyle='rgba(217,164,65,.85)';ctx.lineWidth=2.4;ctx.lineCap='round';
       ctx.beginPath();ctx.moveTo(-118,12);
       ctx.quadraticCurveTo(-40,17,30,12);ctx.quadraticCurveTo(80,9,122,13);ctx.stroke();
-      ctx.fillStyle='rgba(247,236,210,.92)';ctx.font='italic 16px Georgia,serif';
-      ctx.fillText('light all forty lanterns',0,38);
+      ctx.fillStyle='rgba(247,236,210,.92)';ctx.font='bold 17px "Courier New",monospace';
+      ctx.fillText('LIGHT ALL 40 LANTERNS',0,40);
       ctx.restore()}
     /* top-right: minimap + clock */
     panel(VW-238,10,228,196,.72);
     drawMinimap(VW-226,18,204,144,false);
-    ctx.font='bold 14px Georgia,serif';ctx.fillStyle='#fff3d6';ctx.textAlign='left';
+    ctx.font='bold 12px "Courier New",monospace';ctx.fillStyle='#fff3d6';ctx.textAlign='left';
     ctx.fillText((dayT<.25||dayT>.85?'☾ ':'☀ ')+clockLabel()+' · '+ph+
       ' · '+(weather==='leaves'?'Leaf-fall':weather==='rain'?'Rain':'Clear'),VW-226,186);
     ctx.fillStyle='rgba(255,243,214,.22)';roundRect(VW-226,193,204,5,2.5);ctx.fill();
     ctx.fillStyle='#f5b942';roundRect(VW-226,193,204*dayT,5,2.5);ctx.fill();
     /* right: objective tracker */
     panel(VW-238,214,228,86,.82);
-    ctx.fillStyle='#f5b942';ctx.font='bold 12px Georgia,serif';
+    ctx.fillStyle='#f5b942';ctx.font='bold 12px "Courier New",monospace';
     ctx.fillText('◆ OBJECTIVE',VW-222,238);
-    ctx.fillStyle='#fff3d6';ctx.font='bold 15.5px Georgia,serif';
+    ctx.fillStyle='#fff3d6';ctx.font='bold 15.5px "Courier New",monospace';
     if(tgt){ctx.fillText(tgt.label,VW-222,262);
-      ctx.fillStyle='#f3dfae';ctx.font='bold 13px Georgia,serif';
-      ctx.fillText(Math.round(dist(player.x,player.y,tgt.x,tgt.y)/10)+' m · follow the gold route',VW-222,284)}
-    if(activeErrand){ctx.fillStyle='#7ef0dd';ctx.font='bold 13px Georgia,serif';
+      ctx.fillStyle='#f3dfae';ctx.font='bold 13px "Courier New",monospace';
+      ctx.fillText(Math.round(dist(player.x,player.y,tgt.x,tgt.y)/10)+' m · gold route',VW-222,284)}
+    if(activeErrand){ctx.fillStyle='#7ef0dd';ctx.font='bold 13px "Courier New",monospace';
       ctx.fillText('✉ '+activeErrand.title,VW-222,284)}
     /* bottom-left: status */
     panel(14,VH-104,252,90,.85);
-    ctx.fillStyle='#ffd9a8';ctx.font='bold 14px Georgia,serif';
-    ctx.fillText('♥ Miso the fox · ● '+coins+' coins',30,VH-76);
+    ctx.fillStyle='#ffd9a8';ctx.font='bold 14px "Courier New",monospace';
+    ctx.fillText('♥ Miso · ● '+coins+' coins',30,VH-76);
     ctx.fillStyle='rgba(255,243,214,.25)';roundRect(30,VH-64,150,12,6);ctx.fill();
     ctx.fillStyle='#f5b942';roundRect(30,VH-64,150*clamp(player.stamina,0,1),12,6);ctx.fill();
-    ctx.fillStyle='#fff3d6';ctx.font='bold 12px Georgia,serif';
+    ctx.fillStyle='#fff3d6';ctx.font='bold 12px "Courier New",monospace';
     ctx.fillText('STAMINA',188,VH-54);
-    ctx.fillStyle='#f3dfae';ctx.font='bold 13px Georgia,serif';
-    ctx.fillText('⌂ '+discovered.size+'/12 landmarks  ✉ '+errandsDone+'/6 errands',30,VH-30);
+    ctx.fillStyle='#f3dfae';ctx.font='bold 12px "Courier New",monospace';
+    ctx.fillText('⌂ '+discovered.size+'/12 landmarks ✉ '+errandsDone+'/6 errands',30,VH-30);
     /* bottom-centre: inventory hotbar */
     const slots=[['✿',inv.flowers,'flowers'],['●',inv.apples,'apples'],
       ['♨',inv.soup,'soup'],['≈',inv.fish,'fish'],['✦',inv.jar,'fireflies'],
@@ -3144,25 +3161,25 @@ function drawHUD(t){
     slots.forEach((s,i)=>{const x=VW/2-hw/2+8+i*62;
       ctx.strokeStyle=i===0?'#f5b942':'rgba(245,185,66,.4)';ctx.lineWidth=i===0?2.6:1.4;
       roundRect(x,VH-84,54,62,9);ctx.stroke();
-      ctx.textAlign='center';ctx.fillStyle='#ffd76a';ctx.font='bold 24px Georgia,serif';
+      ctx.textAlign='center';ctx.fillStyle='#ffd76a';ctx.font='bold 24px "Courier New",monospace';
       ctx.fillText(s[0],x+27,VH-52);
-      ctx.fillStyle='#fff3d6';ctx.font='bold 13px Georgia,serif';
+      ctx.fillStyle='#fff3d6';ctx.font='bold 13px "Courier New",monospace';
       ctx.fillText('×'+s[1],x+27,VH-34);
-      ctx.fillStyle='rgba(243,223,174,.75)';ctx.font='9.5px Georgia,serif';
+      ctx.fillStyle='rgba(243,223,174,.75)';ctx.font='9.5px "Courier New",monospace';
       ctx.fillText(s[2],x+27,VH-25)});
     /* counter strip above the hotbar */
-    panel(VW/2-360,VH-134,720,32,.8);
-    ctx.textAlign='center';ctx.fillStyle='#f3dfae';ctx.font='bold 14.5px Georgia,serif';
+    panel(VW/2-420,VH-134,840,32,.8);
+    ctx.textAlign='center';ctx.fillStyle='#f3dfae';ctx.font='bold 13px "Courier New",monospace';
     ctx.fillText('40 lanterns · 12 landmarks · 24 shards · 9 villagers · 30 moths · 6 quests · 30+ cozy interactions',VW/2,VH-113);
     ctx.textAlign='left';return}
   // quest card
   panel(18,16,400,132);
-  ctx.textAlign='left';ctx.fillStyle='#f5b942';ctx.font='bold 13px Georgia,serif';
+  ctx.textAlign='left';ctx.fillStyle='#f5b942';ctx.font='bold 13px "Courier New",monospace';
   ctx.fillText('◆  QUEST '+(Math.min(questIdx+1,QUESTS.length-1))+' / '+(QUESTS.length-1)+
     '        ✦ VALE LIT '+valeLitPct()+'%',38,44);
-  ctx.fillStyle='#fff3d6';ctx.font='bold 25px Georgia,serif';
+  ctx.fillStyle='#fff3d6';ctx.font='bold 25px "Courier New",monospace';
   ctx.fillText(QUESTS[questIdx].title,38,76);
-  ctx.font='15.5px Georgia,serif';ctx.fillStyle='#f3dfae';
+  ctx.font='15.5px "Courier New",monospace';ctx.fillStyle='#f3dfae';
   wrapText(QUESTS[questIdx].desc,38,100,362,20,2);
   // objective progress bar where the quest has a countable goal
   const prog=questIdx===1?[Math.min(shardsGot,5),5,'shards']:
@@ -3170,15 +3187,15 @@ function drawHUD(t){
     questIdx===4?[summitLit(),8,'summit lanterns']:null;
   if(prog){ctx.fillStyle='rgba(255,243,214,.22)';roundRect(38,126,300,10,5);ctx.fill();
     ctx.fillStyle='#f5b942';roundRect(38,126,300*prog[0]/prog[1],10,5);ctx.fill();
-    ctx.font='bold 13px Georgia,serif';ctx.fillStyle='#fff3d6';
+    ctx.font='bold 13px "Courier New",monospace';ctx.fillStyle='#fff3d6';
     ctx.fillText(prog[0]+' / '+prog[1],348,135)}
   // counters: the whole vale at a glance
   panel(18,158,400,80,.78);
-  ctx.font='bold 14.5px Georgia,serif';ctx.fillStyle='#fff3d6';
+  ctx.font='bold 14.5px "Courier New",monospace';ctx.fillStyle='#fff3d6';
   ctx.fillText('✦ Lanterns '+lanternsLit+'/'+lanterns.length+
     '  ◆ Shards '+shardsGot+'/'+shards.length+
     '  ♨ Beacons '+beaconsLit+'/3',38,186);
-  ctx.font='bold 14px Georgia,serif';ctx.fillStyle='#f3dfae';
+  ctx.font='bold 14px "Courier New",monospace';ctx.fillStyle='#f3dfae';
   ctx.fillText('⌂ Landmarks '+discovered.size+'/'+LANDMARKS.length+
     '  ✉ Errands '+errandsDone+'/'+ERRANDS.length+
     '  ● Coins '+coins+'  🦋 Moths '+mothsGot+'/30',38,212);
@@ -3189,18 +3206,18 @@ function drawHUD(t){
     if(lanterns[i].lit){ctx.fillStyle='rgba(245,185,66,.35)';
       ctx.beginPath();ctx.arc(px,222,5.6,0,6.29);ctx.fill()}}
   if(activeErrand){panel(18,246,400,42,.78);
-    ctx.font='bold 14.5px Georgia,serif';ctx.fillStyle='#7ef0dd';
+    ctx.font='bold 14.5px "Courier New",monospace';ctx.fillStyle='#7ef0dd';
     ctx.fillText('✉ '+activeErrand.title+' → '+LM[activeErrand.target].name,38,273)}
   // stamina
   if(!player.inCart&&!player.inBoat){panel(18,VH-58,240,40,.72);
     ctx.fillStyle='rgba(255,243,214,.25)';roundRect(34,VH-44,150,12,6);ctx.fill();
     ctx.fillStyle=player.stamina>.25?'#f5b942':'#e2725b';
     roundRect(34,VH-44,150*player.stamina,12,6);ctx.fill();
-    ctx.font='bold 13px Georgia,serif';ctx.fillStyle='#fff3d6';ctx.fillText('STAMINA',192,VH-33)}
+    ctx.font='bold 13px "Courier New",monospace';ctx.fillStyle='#fff3d6';ctx.fillText('STAMINA',192,VH-33)}
   // minimap + clock + sound
   panel(VW-300,8,292,252,.55);
   drawMinimap(VW-284,16,268,196,false);
-  ctx.font='bold 15px Georgia,serif';ctx.fillStyle='#fff3d6';ctx.textAlign='left';
+  ctx.font='bold 15px "Courier New",monospace';ctx.fillStyle='#fff3d6';ctx.textAlign='left';
   const phase=dayT<.25?'Night':dayT<.42?'Morning':dayT<.62?'Midday':dayT<.8?'Golden hour':'Dusk';
   ctx.fillText((dayT<.25||dayT>.85?'☾ ':'☀ ')+clockLabel()+' · '+phase+' · '+
     (weather==='rain'?'Rain':weather==='leaves'?'Leaf-fall':
@@ -3210,10 +3227,10 @@ function drawHUD(t){
   roundRect(VW-284,243,268*dayT,6,3);ctx.fill();
   ctx.textAlign='right';ctx.fillText(soundOn?'♪ on':'♪ off',VW-24,234);ctx.textAlign='left';
   panel(VW-300,268,292,82,.72);
-  ctx.font='bold 14px Georgia,serif';ctx.fillStyle='#ffd9a8';
+  ctx.font='bold 14px "Courier New",monospace';ctx.fillStyle='#ffd9a8';
   ctx.fillText('♥ Miso · pockets:  ✿ '+inv.flowers+'  ● '+inv.apples+
     ' apples  ♨ '+inv.soup+' soup',VW-284,294);
-  ctx.fillStyle='#f3dfae';ctx.font='13.5px Georgia,serif';
+  ctx.fillStyle='#f3dfae';ctx.font='13.5px "Courier New",monospace';
   ctx.fillText('🎃 '+inv.pumpkins+' · 🍓 '+inv.berries+' · 🍯 '+inv.honey+
     ' · fish '+inv.fish+' · jar '+inv.jar+'/12',VW-284,317);
   ctx.fillText('F gift / wave / dance · E row · garden · play',VW-284,339);
@@ -3221,27 +3238,27 @@ function drawHUD(t){
   const tgt=questTarget();
   if(tgt){const ang=Math.atan2(tgt.y-player.y,tgt.x-player.x);
     panel(VW/2-190,14,380,42,.66);
-    ctx.font='bold 15px Georgia,serif';ctx.textAlign='center';ctx.fillStyle='#f3dfae';
+    ctx.font='bold 15px "Courier New",monospace';ctx.textAlign='center';ctx.fillStyle='#f3dfae';
     ['W','NW','N','NE','E','SE','S','SW'].forEach((d,i)=>{
       const da=((i/8*6.283-Math.PI)-player.angle+Math.PI*3)%(Math.PI*2)-Math.PI;
       if(Math.abs(da)<1.1)ctx.fillText(d,VW/2+da*150,41)});
     const qa=((ang-player.angle)+Math.PI*3)%(Math.PI*2)-Math.PI;
-    ctx.fillStyle='#f5b942';ctx.font='bold 19px Georgia,serif';
+    ctx.fillStyle='#f5b942';ctx.font='bold 19px "Courier New",monospace';
     ctx.fillText('◆',VW/2+clamp(qa,-1.15,1.15)*150,42);ctx.textAlign='left'}
   // controls hint
   panel(VW/2-392,VH-50,784,38,.6);
-  ctx.font='15px Georgia,serif';ctx.fillStyle='#f3dfae';ctx.textAlign='center';
+  ctx.font='15px "Courier New",monospace';ctx.fillStyle='#f3dfae';ctx.textAlign='center';
   ctx.fillText('WASD move · E talk / pet / row / garden / play · F gift / wave / dance · M map · N sound',VW/2,VH-26);
   ctx.textAlign='left';
   // interact prompt
   const near=nearestInteract();
-  if(near&&state==='play'){ctx.font='bold 17px Georgia,serif';ctx.textAlign='center';
+  if(near&&state==='play'){ctx.font='bold 17px "Courier New",monospace';ctx.textAlign='center';
     const w=ctx.measureText(near).width+40;
     panel(VW/2-w/2,VH-112,w,42,.88);ctx.fillStyle='#fff3d6';
     ctx.fillText(near,VW/2,VH-85);ctx.textAlign='left'}
   if(fishing&&fishing.phase==='meter'){
     panel(VW/2-230,VH-168,460,54,.92);
-    ctx.font='bold 14px Georgia,serif';ctx.fillStyle='#ffd9a8';ctx.textAlign='center';
+    ctx.font='bold 14px "Courier New",monospace';ctx.fillStyle='#ffd9a8';ctx.textAlign='center';
     ctx.fillText('Press E in the gold!',VW/2,VH-146);
     ctx.fillStyle='rgba(255,243,214,.22)';roundRect(VW/2-200,VH-138,400,14,7);ctx.fill();
     ctx.fillStyle='#f5b942';roundRect(VW/2-200+400*.42,VH-138,400*.2,14,7);ctx.fill();
@@ -3249,7 +3266,7 @@ function drawHUD(t){
     ctx.arc(VW/2-200+400*fishing.meter,VH-131,10,0,6.29);ctx.fill();
     ctx.textAlign='left'}
   if(bandGame){panel(VW/2-230,VH-168,460,54,.92);
-    ctx.font='bold 15px Georgia,serif';ctx.fillStyle='#ffd9a8';ctx.textAlign='center';
+    ctx.font='bold 15px "Courier New",monospace';ctx.fillStyle='#ffd9a8';ctx.textAlign='center';
     ctx.fillText('♪ Market band — press E on the beat!  '+bandGame.hits+' / 5',VW/2,VH-146);
     ctx.fillStyle='rgba(255,243,214,.22)';roundRect(VW/2-200,VH-138,400,14,7);ctx.fill();
     ctx.fillStyle='#f5b942';roundRect(VW/2-200,VH-138,80,14,7);ctx.fill();
@@ -3258,19 +3275,19 @@ function drawHUD(t){
     ctx.arc(VW/2-200+400*((bandGame.t*1.25)%1),VH-131,10,0,6.29);ctx.fill();
     ctx.textAlign='left'}
   if(dialogue&&dialogueT>0){panel(190,VH-196,900,86,.92);
-    ctx.fillStyle='#f5b942';ctx.font='bold 17px Georgia,serif';ctx.fillText(dialogue.who+heartStr(dialogue.who),222,VH-166);
-    ctx.fillStyle='#fff3d6';ctx.font='18px Georgia,serif';
+    ctx.fillStyle='#f5b942';ctx.font='bold 17px "Courier New",monospace';ctx.fillText(dialogue.who+heartStr(dialogue.who),222,VH-166);
+    ctx.fillStyle='#fff3d6';ctx.font='18px "Courier New",monospace';
     wrapText(dialogue.text,222,VH-140,836,24,2)}
-  if(toast&&toastT>0){ctx.font='bold 19px Georgia,serif';ctx.textAlign='center';
+  if(toast&&toastT>0){ctx.font='bold 19px "Courier New",monospace';ctx.textAlign='center';
     const w=ctx.measureText(toast).width+48;
     panel(VW/2-w/2,66,w,44,.9);ctx.fillStyle='#fff3d6';ctx.fillText(toast,VW/2,95);ctx.textAlign='left'}
   if(banner&&bannerT>0){ctx.textAlign='center';
-    ctx.font='bold 27px Georgia,serif';
+    ctx.font='bold 27px "Courier New",monospace';
     const bw=Math.min(720,Math.max(500,ctx.measureText(banner.title).width+90));
     const bcx=VW/2+72;
     panel(bcx-bw/2,120,bw,76,.93);
     ctx.fillStyle='#f5b942';ctx.fillText(banner.title,bcx,154);
-    ctx.font='16.5px Georgia,serif';ctx.fillStyle='#fff3d6';
+    ctx.font='16.5px "Courier New",monospace';ctx.fillStyle='#fff3d6';
     ctx.fillText(banner.sub,bcx,181);ctx.textAlign='left'}
 }
 function nearestInteract(){
@@ -3302,26 +3319,27 @@ function wrapText(text,x,y,maxW,lh,maxLines){
 function drawFullMap(){
   ctx.fillStyle='#1d1409';ctx.fillRect(0,0,VW,VH);
   panel(70,34,VW-140,VH-68,.96);
-  ctx.textAlign='center';ctx.fillStyle='#f5b942';ctx.font='bold 15px Georgia,serif';
+  ctx.textAlign='center';ctx.fillStyle='#f5b942';ctx.font='bold 15px "Courier New",monospace';
   ctx.fillText('✦  THE VALE OF EMBERFALL  ✦',VW/2,72);
-  ctx.fillStyle='#fff3d6';ctx.font='bold 34px Georgia,serif';
+  ctx.fillStyle='#fff3d6';ctx.font='bold 34px "Courier New",monospace';
   ctx.fillText('Map of the Lantern Road',VW/2,108);
   drawMinimap(130,128,VW-260,VH-292,true);
-  ctx.font='16px Georgia,serif';ctx.fillStyle='#f3dfae';
+  ctx.font='16px "Courier New",monospace';ctx.fillStyle='#f3dfae';
   const tgt=questTarget();
-  ctx.font='bold 17px Georgia,serif';ctx.fillStyle='#f5b942';
+  ctx.font='bold 15px "Courier New",monospace';ctx.fillStyle='#f5b942';
   ctx.fillText('✦ Lanterns lit '+lanternsLit+' / '+lanterns.length+
-    '    ◆ Shards '+shardsGot+' / '+shards.length+
-    '    ♨ Beacons '+beaconsLit+' / 3    ⌂ Landmarks '+discovered.size+' / '+LANDMARKS.length+
-    '    ✉ Errands '+errandsDone+' / '+ERRANDS.length+
-    '    Vale lit '+valeLitPct()+'%',VW/2,VH-112);
-  ctx.font='16px Georgia,serif';ctx.fillStyle='#f3dfae';
+    '   ◆ Shards '+shardsGot+' / '+shards.length+
+    '   ♨ Beacons '+beaconsLit+' / 3    ⌂ Landmarks '+discovered.size+' / '+LANDMARKS.length+
+    '   ✉ Errands '+errandsDone+' / '+ERRANDS.length+
+    '   Vale '+valeLitPct()+'%',VW/2,VH-112);
+  ctx.font='13px "Courier New",monospace';ctx.fillStyle='#f3dfae';
   ctx.fillText('Golden dashes = quest route'+(tgt?' to '+tgt.label:'')+
     '   ·   teal ring = errand   ·   gold dots = lit lanterns   ·   Press M to return',VW/2,VH-80);
   ctx.textAlign='left';
 }
 /* ============================== DRAW: FRAME ============================== */
 function draw(t){tGlobal=t;
+  const screenCtx=ctx;ctx=sceneCtx;ctx.setTransform(1,0,0,1,0,0);
   ctx.fillStyle='#7d9b57';ctx.fillRect(0,0,VW,VH);
   ctx.save();ctx.translate(VW/2,VH/2);ctx.scale(ZOOM,ZOOM);ctx.translate(-VW/2,-VH/2);
   drawGround(t);
@@ -3404,7 +3422,7 @@ function draw(t){tGlobal=t;
   particles.forEach(p=>{const s=w2s(p.x,p.y);ctx.globalAlpha=1-p.t/p.life;
     if(p.kind==='heart')drawHeartShape(s[0],s[1],p.size/5.4,p.color);
     else if(p.kind==='note'){ctx.fillStyle=p.color;
-      ctx.font='bold '+p.size+'px Georgia,serif';ctx.fillText('♪',s[0],s[1])}
+      ctx.font='bold '+p.size+'px "Courier New",monospace';ctx.fillText('♪',s[0],s[1])}
     else{ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(s[0],s[1],p.size,0,6.29);ctx.fill()}
     ctx.globalAlpha=1});
   drawMoths(t);
@@ -3415,13 +3433,14 @@ function draw(t){tGlobal=t;
   if(state==='play')drawForeground(t);
   drawAtmosphere(t);
   drawExtraOverlays(t);
+  pixelBlit(screenCtx);ctx=screenCtx;
   if(state==='play')drawHUD(t);
   if(state==='map'){drawHUD(t);drawFullMap()}
   if(state==='start')drawStart(t);
   if(state==='pause'){ctx.fillStyle='rgba(29,20,9,.66)';ctx.fillRect(0,0,VW,VH);
     panel(VW/2-260,VH/2-120,520,240,.95);ctx.textAlign='center';
-    ctx.fillStyle='#fff3d6';ctx.font='bold 40px Georgia,serif';ctx.fillText('Paused',VW/2,VH/2-34);
-    ctx.font='18px Georgia,serif';ctx.fillStyle='#f3dfae';
+    ctx.fillStyle='#fff3d6';ctx.font='bold 40px "Courier New",monospace';ctx.fillText('Paused',VW/2,VH/2-34);
+    ctx.font='18px "Courier New",monospace';ctx.fillStyle='#f3dfae';
     ctx.fillText('WASD move · Shift sprint · E interact',VW/2,VH/2+12);
     ctx.fillText('F gift / wave / dance · E row / garden / band / photo',VW/2,VH/2+44);
     ctx.fillText('Press P or Esc to keep exploring',VW/2,VH/2+84);ctx.textAlign='left'}
@@ -3882,13 +3901,13 @@ function drawStart(t){
   /* --- title block --- */
   ctx.textAlign='left';ctx.shadowColor='rgba(20,12,4,.65)';
   ctx.shadowBlur=7;ctx.shadowOffsetY=3;
-  ctx.fillStyle='#f5b942';ctx.font='bold 16px Georgia,serif';
+  ctx.fillStyle='#f5b942';ctx.font='bold 16px "Courier New",monospace';
   ctx.fillText('✦  AN OPEN-WORLD ADVENTURE  ✦',74,84);
-  ctx.fillStyle='#fff3d6';ctx.font='bold 84px Georgia,serif';
+  ctx.fillStyle='#fff3d6';ctx.font='bold 84px "Courier New",monospace';
   ctx.fillText('Emberfall',68,166);ctx.fillText('Vale',68,248);
-  ctx.fillStyle='#f5b942';ctx.font='italic bold 32px Georgia,serif';
+  ctx.fillStyle='#f5b942';ctx.font='bold 32px "Courier New",monospace';
   ctx.fillText('— Forty Lanterns to Dawn —',74,296);
-  ctx.fillStyle='#f7e8c8';ctx.font='18.5px Georgia,serif';
+  ctx.fillStyle='#f7e8c8';ctx.font='18.5px "Courier New",monospace';
   wrapText('The beacons have gone dark. You are Wren, lantern-bearer — every '+
     'road lantern you pass catches your light and stays lit. Relight all forty, '+
     'wake the three beacons, and climb to the Sunspire before dawn.',74,332,508,27,4);
@@ -3896,42 +3915,42 @@ function drawStart(t){
   const chips=[LANDMARKS.length+' landmarks',lanterns.length+' lanterns',
     shards.length+' shards','6 biomes',(QUESTS.length-1)+' quests + '+
     ERRANDS.length+' errands','Miso the fox','16 cozy interactions'] ;
-  let cx=74,cy=452;ctx.font='bold 14.5px Georgia,serif';
+  let cx=74,cy=452;ctx.font='bold 14.5px "Courier New",monospace';
   chips.forEach(ch=>{const w=ctx.measureText(ch).width+26;
     if(cx+w>612){cx=74;cy+=44}
     ctx.fillStyle='rgba(29,20,9,.62)';roundRect(cx,cy-24,w,34,17);ctx.fill();
     ctx.strokeStyle='rgba(245,185,66,.85)';ctx.lineWidth=1.5;ctx.stroke();
     ctx.fillStyle='#fff3d6';ctx.fillText(ch,cx+13,cy-2);cx+=w+10});
-  ctx.fillStyle='rgba(247,232,200,.92)';ctx.font='italic 15.5px Georgia,serif';
+  ctx.fillStyle='rgba(247,232,200,.92)';ctx.font='bold 15.5px "Courier New",monospace';
   ctx.fillText(hasSave?'Saved road found: '+lanternsLit+' / '+lanterns.length+
       ' lanterns lit · press R to reset'
     :'Progress saves in your browser — lit lanterns stay lit.',74,cy+34);
   const hover=mouse.x>70&&mouse.x<340&&mouse.y>536&&mouse.y<602;
   ctx.fillStyle=hover?'#f59e0b':'#d97706';roundRect(70,536,270,66,18);ctx.fill();
   ctx.strokeStyle='#fff3d6';ctx.lineWidth=2.5;ctx.stroke();
-  ctx.fillStyle='#2c1a0b';ctx.font='bold 27px Georgia,serif';ctx.textAlign='center';
+  ctx.fillStyle='#2c1a0b';ctx.font='bold 27px "Courier New",monospace';ctx.textAlign='center';
   ctx.fillText('▶  Begin the road',205,579);ctx.textAlign='left';
   ctx.shadowColor='rgba(20,12,4,.7)';ctx.shadowBlur=5;
-  ctx.fillStyle='#f7e8c8';ctx.font='15.5px Georgia,serif';
+  ctx.fillStyle='#f7e8c8';ctx.font='15.5px "Courier New",monospace';
   ctx.fillText('WASD / arrows — move      Shift — sprint      E — talk · pet · row · garden · play',74,640);
   ctx.fillText('F — gift · wave · dance      M — map      N — sound      P — pause',74,666);
-  ctx.fillStyle='rgba(247,232,200,.8)';ctx.font='italic 14.5px Georgia,serif';
+  ctx.fillStyle='rgba(247,232,200,.8)';ctx.font='bold 14.5px "Courier New",monospace';
   ctx.fillText('Plays fully offline. Keyboard + mouse. Every pixel drawn in code.',74,694);
   ctx.shadowBlur=0;
 }
 function drawWin(t){
   ctx.fillStyle='rgba(29,20,9,.55)';ctx.fillRect(0,0,VW,VH);
   panel(VW/2-360,104,720,502,.95);ctx.textAlign='center';
-  ctx.fillStyle='#f5b942';ctx.font='bold 16px Georgia,serif';
+  ctx.fillStyle='#f5b942';ctx.font='bold 16px "Courier New",monospace';
   ctx.fillText('✦  QUEST COMPLETE  ✦',VW/2,182);
-  ctx.fillStyle='#fff3d6';ctx.font='bold 52px Georgia,serif';
+  ctx.fillStyle='#fff3d6';ctx.font='bold 52px "Courier New",monospace';
   ctx.fillText('Dawn over Emberfall',VW/2,244);
-  ctx.fillStyle='#f3dfae';ctx.font='19px Georgia,serif';
+  ctx.fillStyle='#f3dfae';ctx.font='19px "Courier New",monospace';
   wrapText('From the Sunspire you watch the three beacons answer one another across the vale — '+
     'Stone Circle, Lake Seral, Amber Oasis — and Emberwick wakes to a lit road home.',
     VW/2-290,292,580,28,3);
   const mins=Math.floor(elapsed/60),secs=Math.floor(elapsed%60);
-  ctx.font='bold 21px Georgia,serif';ctx.fillStyle='#fff3d6';
+  ctx.font='bold 21px "Courier New",monospace';ctx.fillStyle='#fff3d6';
   ctx.fillText('Time  '+mins+'m '+String(secs).padStart(2,'0')+'s      Coins  '+coins+
     '      Landmarks  '+discovered.size+' / '+LANDMARKS.length,VW/2,440);
   ctx.fillText('✦ Lanterns lit  '+lanternsLit+' / '+lanterns.length+
@@ -3940,7 +3959,7 @@ function drawWin(t){
     '      Vale lit  '+valeLitPct()+'%',VW/2,476);
   ctx.fillStyle='#d97706';roundRect(490,516,300,60,16);ctx.fill();
   ctx.strokeStyle='#fff3d6';ctx.lineWidth=2.5;ctx.stroke();
-  ctx.fillStyle='#2c1a0b';ctx.font='bold 24px Georgia,serif';
+  ctx.fillStyle='#2c1a0b';ctx.font='bold 24px "Courier New",monospace';
   ctx.fillText('Keep exploring',VW/2,555);ctx.textAlign='left';
 }
 /* ---------- screenshot / demo staging ----------
