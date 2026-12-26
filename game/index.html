@@ -11,8 +11,8 @@
     background:radial-gradient(120% 120% at 50% 20%,#3a2410 0%,#1d1409 70%)}
   canvas{display:block;border-radius:10px;box-shadow:0 24px 80px rgba(0,0,0,.65),0 0 0 3px #6b4423,0 0 0 6px #2c1a0b;
     cursor:crosshair;max-width:100vw;max-height:100vh;
-    /* Round-3 grade: punchier colour so the vale reads at thumbnail size */
-    filter:saturate(1.3) contrast(1.15) brightness(1.03)}
+    /* Round-3 vivid grade: saturated, sharp, thumbnail-readable */
+    filter:saturate(1.58) contrast(1.3) brightness(1.02)}
 </style>
 </head>
 <body>
@@ -69,9 +69,9 @@ const dist=(x1,y1,x2,y2)=>Math.hypot(x2-x1,y2-y1);
 const lerp=(a,b,t)=>a+(b-a)*t;
 
 /* ---------- palette: amber / cream / rust / deep teal (no blue-purple) ---------- */
-const C={ink:'#2c1a0b',cream:'#fff3d6',parch:'#f3dfae',amber:'#d97706',gold:'#f5b942',
-  rust:'#b4532a',teal:'#0f766e',deepTeal:'#134e4a',sage:'#7d9b57',pine:'#2f5d3a',
-  grass:'#8fae4e',grassDk:'#75913d',sand:'#e8c98a',snow:'#f6efe0',rock:'#8a7a68'};
+const C={ink:'#1c0f04',cream:'#fff6da',parch:'#f6e2ac',amber:'#f07d00',gold:'#ffc21f',
+  rust:'#c94f22',teal:'#0aa08a',deepTeal:'#0b4f4a',sage:'#69a84b',pine:'#1e5c32',
+  grass:'#7fbf3a',grassDk:'#4e8f2e',sand:'#f0cf8a',snow:'#fffaf0',rock:'#7d6a58'};
 
 /* ---------- landmarks ---------- */
 const LANDMARKS=[
@@ -2060,9 +2060,9 @@ function drawBackdrop(t){
     ctx.beginPath();ctx.ellipse(cx+44,cy-9,58,11,0,0,6.29);ctx.fill()}
   // three ridge layers, nearer = darker + faster parallax
   const layers=[
-    {base:112,amp:40,col:'rgba(96,96,74,.42)',par:.018,seed:11},
-    {base:140,amp:48,col:'rgba(66,78,52,.55)',par:.04,seed:37},
-    {base:168,amp:40,col:'rgba(40,58,36,.68)',par:.075,seed:71}];
+    {base:112,amp:40,col:'rgba(58,92,84,.50)',par:.018,seed:11},
+    {base:140,amp:48,col:'rgba(28,76,52,.62)',par:.04,seed:37},
+    {base:168,amp:40,col:'rgba(14,52,34,.76)',par:.075,seed:71}];
   layers.forEach(L=>{
     const off=(cam.x*L.par)%220;
     ctx.fillStyle=L.col;ctx.beginPath();ctx.moveTo(-240,210);
@@ -2104,13 +2104,13 @@ function drawBackdrop(t){
 }
 function drawGround(t){
   {const gg=ctx.createLinearGradient(0,-420,0,VH+420);
-   gg.addColorStop(0,'#6f9a3e');gg.addColorStop(.5,'#8ab04a');
-   gg.addColorStop(1,'#a4bc54');ctx.fillStyle=gg;
+   gg.addColorStop(0,'#3f7d2c');gg.addColorStop(.5,'#63a838');
+   gg.addColorStop(1,'#8cc24a');ctx.fillStyle=gg;
    ctx.fillRect(-520,-420,VW+1040,VH+840)}
   const patches=[ // biome washes in world space
-    [950,760,1250,900,'#6d8f45'],[4400,1550,1050,760,'#e3c07e'],[4650,480,950,650,'#e9e0c8'],
-    [2350,3150,1050,620,'#c9a94f'],[1300,2400,760,560,'#a5b95c'],[3300,900,900,700,'#7f9a52'],
-    [3720,2620,900,650,'#9db45e']];
+    [950,760,1250,900,'#2e6b34'],[4400,1550,1050,760,'#f0c06a'],[4650,480,950,650,'#f4ecd4'],
+    [2350,3150,1050,620,'#e3b53a'],[1300,2400,760,560,'#7fbf3a'],[3300,900,900,700,'#4e8f4a'],
+    [3720,2620,900,650,'#5da85a']];
   patches.forEach(p=>{const s=w2s(p[0],p[1]);
     if(s[0]<-p[2]||s[0]>VW+p[2]||s[1]<-p[3]||s[1]>VH+p[3])return;
     ctx.save();ctx.globalAlpha=.92;ellipse(s[0],s[1],p[2],p[3],p[4]);
@@ -2156,7 +2156,7 @@ function drawGround(t){
   // broken painterly strokes across the whole vale floor
   brushStrokes(1234+Math.floor(cam.x/300)*7+Math.floor(cam.y/300)*131,90,
     [-60,-60,VW+120,VH+120],
-    ['#6d8f45','#a8b95c','#c9a94f','#5d8438','#e8c98a'],54,.10);
+    ['#2e6b34','#8cc24a','#e3b53a','#3f7d2c','#f0cf8a'],54,.14);
   // lake + river
   let s=w2s(LM.lake.x+260,LM.lake.y+120);
   ellipse(s[0],s[1],560,360,'#3d8b8b');ellipse(s[0],s[1],505,315,'#4aa3a0');
@@ -2287,8 +2287,8 @@ function drawTree(t){const s=w2s(t.x,t.y);if(s[0]<-120||s[0]>VW+120||s[1]<-150||
     // scalloped tiered pine, dark heart -> lit rim
     const tiers=t.snowy?[['#2c4f38','#3d6b4a','#e9e0c8'],['#33593f','#47754f','#f2ead2'],
                          ['#3d6b4a','#55865c','#fbf6e6']]
-                       :[['#23452c','#2f5d3a','#4a8557'],['#2a5233','#3a7048','#5d9a68'],
-                         ['#335e3b','#478356','#74b07c']];
+                       :[['#123d22','#1e5c32','#3d9950'],['#17502a','#28703c','#4db364'],
+                         ['#1e5c32','#33914d','#66c97a']];
     for(let i=0;i<3;i++){
       const w=(66-i*15)*t.s,top=s[1]-(104-i*27)*t.s,bot=s[1]-(26+i*9)*t.s;
       ctx.fillStyle=tiers[i][0];ctx.beginPath();
@@ -2314,11 +2314,12 @@ function drawTree(t){const s=w2s(t.x,t.y);if(s[0]<-120||s[0]>VW+120||s[1]<-150||
     const sway=Math.sin(tGlobal*.9+t.x*.01)*2.2*t.s;
     const blobs=[[0,-80,34],[-34,-58,28],[34,-58,28],[-18,-90,27],[20,-92,26],
                  [0,-54,32],[-42,-38,20],[42,-38,20],[0,-108,22]];
-    const cols=['#4a7038','#5d8438','#6f9a42','#86b04e','#9cbf5e'];
+    const cols=['#1e5c32','#2e7d3a','#43a047','#66bb4a','#9be15d'];
     blobs.forEach((c,i)=>{
       const cx=s[0]+c[0]*t.s+sway*(1-Math.abs(c[0])/60),cy=s[1]+c[1]*t.s;
       ctx.fillStyle=cols[i%3+1];ctx.beginPath();
       ctx.arc(cx,cy,c[2]*t.s*(0.94+v*.12),0,6.29);ctx.fill();
+      ctx.strokeStyle='rgba(18,46,24,.55)';ctx.lineWidth=2.6*t.s;ctx.stroke();
       ctx.fillStyle=cols[Math.min(4,i%3+2)];ctx.beginPath();
       ctx.arc(cx-c[2]*.3*t.s,cy-c[2]*.34*t.s,c[2]*.55*t.s,0,6.29);ctx.fill();
       ctx.fillStyle='rgba(38,66,30,.30)';ctx.beginPath();
@@ -2354,9 +2355,9 @@ function drawHouse(h,t){const s=w2s(h.x,h.y);if(s[0]<-170||s[0]>VW+170||s[1]<-21
   for(let i=0;i<7;i++){ctx.beginPath();
     ctx.ellipse(s[0]-44*u+i*15*u,s[1]+31*u,6.4*u,4.6*u,0,0,6.29);ctx.fill()}
   const wg=ctx.createLinearGradient(s[0]-54*u,0,s[0]+54*u,0);
-  wg.addColorStop(0,'#e6cf9e');wg.addColorStop(.55,'#f6e7c2');wg.addColorStop(1,'#d9ba7d');
+  wg.addColorStop(0,'#f0d9a8');wg.addColorStop(.55,'#fff3d0');wg.addColorStop(1,'#e3bd7d');
   ctx.fillStyle=wg;ctx.fillRect(s[0]-54*u,s[1]-36*u,108*u,60*u);
-  ctx.strokeStyle='rgba(107,68,35,.85)';ctx.lineWidth=4.4*u;
+  ctx.strokeStyle='rgba(60,32,12,.95)';ctx.lineWidth=5.6*u;
   ctx.strokeRect(s[0]-54*u,s[1]-36*u,108*u,60*u);
   ctx.lineWidth=3.4*u;ctx.beginPath();
   [-54,-27,27,54].forEach(dx=>{ctx.moveTo(s[0]+dx*u,s[1]-36*u);
@@ -2371,7 +2372,7 @@ function drawHouse(h,t){const s=w2s(h.x,h.y);if(s[0]<-170||s[0]>VW+170||s[1]<-21
   ctx.lineTo(s[0]+60*u,s[1]-14*u);ctx.lineTo(s[0]-60*u,s[1]-14*u);
   ctx.closePath();ctx.fill();
   const rg=ctx.createLinearGradient(s[0]-70*u,roofTop,s[0]+70*u,s[1]-26*u);
-  rg.addColorStop(0,h.roof);rg.addColorStop(.6,'#c46a3a');rg.addColorStop(1,'#8a4a28');
+  rg.addColorStop(0,h.roof);rg.addColorStop(.6,'#d95d28');rg.addColorStop(1,'#8a3410');
   ctx.fillStyle=rg;ctx.beginPath();
   ctx.moveTo(s[0]-74*u,s[1]-26*u);
   ctx.quadraticCurveTo(s[0]-30*u,roofTop+16*u,s[0],roofTop);
@@ -3410,10 +3411,10 @@ function drawHeroCover(t){
      the lantern road burns in a row of light pillars behind Wren — the
      signature mechanic reads in one glance at thumbnail size. */
   const crush=ctx.createLinearGradient(0,0,0,VH);
-  crush.addColorStop(0,'rgba(6,34,42,.46)');
-  crush.addColorStop(.42,'rgba(10,44,48,.22)');
-  crush.addColorStop(.72,'rgba(46,22,6,.10)');
-  crush.addColorStop(1,'rgba(24,12,3,.42)');
+  crush.addColorStop(0,'rgba(4,38,48,.60)');
+  crush.addColorStop(.42,'rgba(6,52,54,.30)');
+  crush.addColorStop(.72,'rgba(40,18,4,.08)');
+  crush.addColorStop(1,'rgba(18,8,2,.50)');
   ctx.fillStyle=crush;ctx.fillRect(0,0,VW,VH);
   /* warm halo centred on the hero */
   ctx.save();ctx.globalCompositeOperation='lighter';
@@ -3432,13 +3433,13 @@ function drawHeroCover(t){
     ctx.save();ctx.globalCompositeOperation='lighter';
     const pil=ctx.createLinearGradient(0,headY-300*sc,0,headY);
     pil.addColorStop(0,'rgba(255,205,110,0)');
-    pil.addColorStop(1,'rgba(255,205,110,'+(.24*fl)+')');
+    pil.addColorStop(1,'rgba(255,205,110,'+(.38*fl)+')');
     ctx.fillStyle=pil;ctx.beginPath();
     ctx.moveTo(x-11*sc,headY);ctx.lineTo(x+11*sc,headY);
     ctx.lineTo(x+40*sc,headY-300*sc);ctx.lineTo(x-40*sc,headY-300*sc);
     ctx.closePath();ctx.fill();
     const pool=ctx.createRadialGradient(x,base,4,x,base,128*sc);
-    pool.addColorStop(0,'rgba(255,214,130,'+(.25*fl)+')');
+    pool.addColorStop(0,'rgba(255,214,130,'+(.36*fl)+')');
     pool.addColorStop(1,'rgba(245,160,40,0)');
     ctx.fillStyle=pool;ctx.beginPath();
     ctx.ellipse(x,base,128*sc,34*sc,0,0,6.29);ctx.fill();
@@ -3544,16 +3545,16 @@ function drawAtmosphere(t){
     /* Round-3: the amber wash is mostly gone — colour comes from the
        world itself now, the grade only kisses highlights and shadows */
     const grade=ctx.createLinearGradient(0,0,0,VH);
-    grade.addColorStop(0,'rgba(245,160,40,'+(.04+dusk*.08)+')');
-    grade.addColorStop(.5,'rgba(217,119,6,'+(dusk*.03)+')');
-    grade.addColorStop(1,'rgba(10,64,58,'+(.07+night*.10)+')');
+    grade.addColorStop(0,'rgba(245,140,20,'+(.02+dusk*.05)+')');
+    grade.addColorStop(.5,'rgba(217,119,6,'+(dusk*.015)+')');
+    grade.addColorStop(1,'rgba(6,70,64,'+(.10+night*.12)+')');
     ctx.fillStyle=grade;ctx.fillRect(0,0,VW,VH);
     /* teal-vs-amber split tone: cool shadows, warm highlights */
     ctx.save();ctx.globalCompositeOperation='overlay';
     const split=ctx.createLinearGradient(0,0,VW,VH);
-    split.addColorStop(0,'rgba(255,176,66,.16)');
+    split.addColorStop(0,'rgba(255,160,40,.24)');
     split.addColorStop(.55,'rgba(128,128,128,.02)');
-    split.addColorStop(1,'rgba(8,90,86,.20)');
+    split.addColorStop(1,'rgba(4,100,96,.30)');
     ctx.fillStyle=split;ctx.fillRect(0,0,VW,VH);ctx.restore();
     if(night<.75){ctx.save();ctx.globalCompositeOperation='lighter';
       const ox=VW*.74,oy=-60;
@@ -3575,7 +3576,7 @@ function drawAtmosphere(t){
       brushStrokes(777,260,[-20,-20,680,400],
         ['#ffe2a0','#3a5a34','#8a5a32'],58,.05);
       ctx=keep}
-    ctx.save();ctx.globalAlpha=.22;ctx.drawImage(grainCv,0,0,VW,VH);ctx.restore();
+    ctx.save();ctx.globalAlpha=.09;ctx.drawImage(grainCv,0,0,VW,VH);ctx.restore();
     const v=ctx.createRadialGradient(VW/2,VH*.46,VH*.42,VW/2,VH/2,VH*1.05);
     v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(.72,'rgba(24,16,6,.10)');
     v.addColorStop(1,'rgba(14,8,2,.34)');
@@ -3586,7 +3587,7 @@ function drawAtmosphere(t){
   for(let i=0;i<3;i++){
     const my=VH*(.38+i*.2)+Math.sin(t*.22+i*1.7)*14;
     const mx=((i*331+t*(12+i*4))%(VW+520))-260;
-    wash(mx,my,330,42,'rgba(255,236,200,1)',.014+dusk*.012+night*.01)}
+    wash(mx,my,330,42,'rgba(255,236,200,1)',.006+dusk*.006+night*.005)}
   // fireflies / drifting embers
   if(dusk>.25||night>.1){
     for(let i=0;i<54;i++){
