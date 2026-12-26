@@ -3035,49 +3035,148 @@ function panel(x,y,w,h,alpha){
   ctx.fillStyle='#d9a441';
   [[x,y],[x+w-8,y],[x,y+h-8],[x+w-8,y+h-8]].forEach(c=>ctx.fillRect(c[0],c[1],8,8));
   ctx.restore()}
+/* ---- minimap: a true terrain thumbnail, pre-rendered once ----
+   Sampled from biomeAt() on a coarse grid with jittered edges so the
+   forest / desert / snow / fields read as land, not coloured blobs;
+   lake, river and the curved roads are drawn where they really are,
+   trees and village roofs are stamped from the world arrays. The
+   dynamic layer is only small lantern pips, landmark marks, the
+   objective ring and the player arrow — no constellation lines. */
+let mapTerrainCv=null;
+function buildMapTerrain(){
+  const MW=520,MH=380,cell=5; // 1 map px = 10 world units, 10x10 cells
+  const cv=document.createElement('canvas');cv.width=MW;cv.height=MH;
+  const g=cv.getContext('2d');
+  const pal={forest:['#3c6b35','#35602f','#44743a'],meadow:['#7fae4e','#86b455','#79a64a'],
+    fields:['#c9a94f','#d2b356','#c09f45'],desert:['#e0bd7d','#e6c689','#dab371'],
+    snow:['#eef0e4','#e6ead9','#f4f5ec']};
+  const hash=(a,b)=>{const v=Math.abs(Math.sin(a*127.1+b*311.7)*43758.5453)%1;return v};
+  for(let gy=0;gy<MH/cell;gy++)for(let gx=0;gx<MW/cell;gx++){
+    /* jitter the sample point so biome borders wobble like a coastline */
+    const wx=gx*50+25+(hash(gx,gy)-.5)*130, wy=gy*50+25+(hash(gy,gx+40)-.5)*130;
+    const b=biomeAt(Math.max(0,Math.min(WORLD_W,wx)),Math.max(0,Math.min(WORLD_H,wy)));
+    const shades=pal[b];
+    g.fillStyle=shades[Math.floor(hash(gx*3,gy*7)*3)%3];
+    g.fillRect(gx*cell,gy*cell,cell,cell);
+    /* sparse texture flecks: darker in forest, pale in desert/snow */
+    if(hash(gx+90,gy+7)<.3){g.fillStyle=b==='forest'?'rgba(24,48,24,.35)':
+      b==='desert'?'rgba(160,116,54,.3)':b==='snow'?'rgba(180,190,175,.35)':'rgba(52,84,32,.22)';
+      g.fillRect(gx*cell+((hash(gx,gy+3)*7)|0),gy*cell+((hash(gy,gx+9)*7)|0),3,3)}
+  }
+  const mx=v=>v/WORLD_W*MW, my=v=>v/WORLD_H*MH;
+  /* wheat-field stripes */
+  g.save();g.beginPath();g.ellipse(mx(2350),my(3150),mx(1050),my(620),0,0,6.29);g.clip();
+  g.fillStyle='rgba(138,106,31,.18)';
+  for(let i=0;i<8;i++)g.fillRect(mx(1780),my(2880+i*82),mx(1120),my(34));
+  g.restore();
+  /* river, then lake on top of its mouth */
+  const river=[[3320,720],[3050,1250],[3250,1800],[3550,2250],[3980,2740]];
+  g.lineCap='round';g.lineJoin='round';
+  g.strokeStyle='#2f7d84';g.lineWidth=7;g.beginPath();
+  river.forEach((p,i)=>i?g.lineTo(mx(p[0]),my(p[1])):g.moveTo(mx(p[0]),my(p[1])));g.stroke();
+  g.strokeStyle='#4aa3a0';g.lineWidth=4.5;g.stroke();
+  g.fillStyle='#2f7d84';g.beginPath();
+  g.ellipse(mx(3980),my(2740),mx(575),my(375),0,0,6.29);g.fill();
+  g.fillStyle='#4aa3a0';g.beginPath();
+  g.ellipse(mx(3980),my(2740),mx(535),my(340),0,0,6.29);g.fill();
+  g.fillStyle='rgba(255,243,214,.5)';
+  [[-260,-90],[-60,60],[170,-40],[60,150]].forEach(o=>
+    g.fillRect(mx(3980+o[0]),my(2740+o[1]),16,2.5));
+  /* roads: the same gentle curves as the world, thin and quiet */
+  ROADS.forEach(r=>{const a=LM[r[0]],b=LM[r[1]];
+    const cx=(a.x+b.x)/2+((a.y-b.y)*.08),cy=(a.y+b.y)/2+((b.x-a.x)*.08);
+    g.strokeStyle='rgba(96,62,28,.38)';g.lineWidth=2.6;g.beginPath();
+    g.moveTo(mx(a.x),my(a.y));g.quadraticCurveTo(mx(cx),my(cy),mx(b.x),my(b.y));g.stroke();
+    g.strokeStyle='rgba(220,184,119,.85)';g.lineWidth=1.5;g.stroke()});
+  /* forest + meadow trees as tiny canopy stamps (skip the lake) */
+  trees.forEach((tr,i)=>{if(i%2)return;
+    const dx=(tr.x-3980)/575,dy=(tr.y-2740)/375;if(dx*dx+dy*dy<1)return;
+    g.fillStyle=tr.snowy?'#5d7d63':'#2e5c2e';
+    g.fillRect(mx(tr.x)-1.5,my(tr.y)-1.5,3,3);
+    g.fillStyle='rgba(255,243,214,.25)';g.fillRect(mx(tr.x)-1.5,my(tr.y)-1.5,1.4,1.4)});
+  cacti.forEach((c,i)=>{if(i%3)return;g.fillStyle='#4a7d4f';
+    g.fillRect(mx(c.x)-1,my(c.y)-2,2,4)});
+  /* village roofs + market stalls so settlements read at a glance */
+  houses.forEach(hs=>{g.fillStyle='#8a4a28';
+    g.fillRect(mx(hs.x)-3,my(hs.y)-2.5,6,5);
+    g.fillStyle=hs.roof;g.fillRect(mx(hs.x)-3,my(hs.y)-2.5,6,2.4)});
+  g.fillStyle='#b4532a';
+  [[-70,-30],[0,-55],[70,-25],[-40,35],[45,40]].forEach(o=>
+    g.fillRect(mx(LM.market.x+o[0])-2.5,my(LM.market.y+o[1])-2,5,4));
+  return cv;
+}
 function drawMinimap(x,y,w,h,big){
-  ctx.save();roundRect(x,y,w,h,big?22:14);ctx.clip();
-  ctx.fillStyle='#a8b95e';ctx.fillRect(x,y,w,h);
+  if(!mapTerrainCv)mapTerrainCv=buildMapTerrain();
   const sx=v=>x+v/WORLD_W*w, sy=v=>y+v/WORLD_H*h;
-  const blob=(cx,cy,rx,ry,c)=>{ctx.fillStyle=c;ctx.beginPath();
-    ctx.ellipse(sx(cx),sy(cy),rx/WORLD_W*w,ry/WORLD_H*h,0,0,6.29);ctx.fill()};
-  blob(950,760,1250,900,'#6d8f45');blob(4400,1550,1050,760,'#e3c07e');
-  blob(4650,480,950,650,'#efe6cf');blob(2350,3150,1050,620,'#c9a94f');
-  blob(3980,2740,560,360,'#4aa3a0');blob(3720,2620,900,650,'rgba(157,180,94,.55)');
-  ctx.strokeStyle='#dcb877';ctx.lineCap='round';ctx.lineWidth=big?7:4;
-  ROADS.forEach(r=>{const a=LM[r[0]],b=LM[r[1]];ctx.beginPath();
-    ctx.moveTo(sx(a.x),sy(a.y));ctx.lineTo(sx(b.x),sy(b.y));ctx.stroke()});
-  const tgt=questTarget();
-  if(tgt){ctx.strokeStyle='#d97706';ctx.lineWidth=big?5:3.5;ctx.setLineDash([2,big?13:9]);
-    ctx.beginPath();ctx.moveTo(sx(player.x),sy(player.y));ctx.lineTo(sx(tgt.x),sy(tgt.y));ctx.stroke();ctx.setLineDash([])}
-  if(waypoint){ctx.strokeStyle='#0f766e';ctx.lineWidth=3;ctx.setLineDash([2,9]);
-    ctx.beginPath();ctx.moveTo(sx(player.x),sy(player.y));ctx.lineTo(sx(waypoint.x),sy(waypoint.y));ctx.stroke();ctx.setLineDash([])}
-  LANDMARKS.forEach(l=>{const known=discovered.has(l.id);
-    ctx.fillStyle=known?'#b4532a':'rgba(44,26,11,.45)';
-    ctx.beginPath();ctx.arc(sx(l.x),sy(l.y),big?8:5,0,6.29);ctx.fill();
-    ctx.fillStyle='#fff3d6';ctx.beginPath();ctx.arc(sx(l.x),sy(l.y),big?3.4:2.2,0,6.29);ctx.fill();
-    if(big){ctx.font='bold 17px "Courier New",monospace';ctx.textAlign='center';
-      ctx.fillStyle='rgba(255,243,214,.92)';
+  ctx.save();
+  /* stepped pixel frame, same language as panel() */
+  ctx.fillStyle='rgba(20,12,4,.55)';ctx.fillRect(x+6,y+6,w,h);
+  ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(mapTerrainCv,x,y,w,h);
+  ctx.imageSmoothingEnabled=true;
+  /* gentle vignette so markers pop */
+  const vg=ctx.createRadialGradient(x+w/2,y+h/2,h*.32,x+w/2,y+h/2,w*.72);
+  vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(38,26,14,.28)');
+  ctx.fillStyle=vg;ctx.fillRect(x,y,w,h);
+  const sq=(cx,cy,s,c)=>{ctx.fillStyle=c;ctx.fillRect(cx-s/2,cy-s/2,s,s)};
+  /* lanterns: small clear pips, lit ones warm with a dark rim */
+  lanterns.forEach(l=>{const px=sx(l.x),py=sy(l.y),s=big?7:3.6;
+    if(l.lit){sq(px,py,s+2.4,'rgba(70,42,10,.85)');sq(px,py,s,'#ffd76a');
+      sq(px,py,s*.45,'#fff6d8')}
+    else sq(px,py,s*.62,'rgba(70,52,30,.6)')});
+  /* beacons: little diamonds */
+  beacons.forEach(b=>{const px=sx(b.x),py=sy(b.y),s=big?8:5.4;
+    ctx.save();ctx.translate(px,py);ctx.rotate(Math.PI/4);
+    ctx.fillStyle=b.lit?'#f59e0b':'#6b5a48';ctx.fillRect(-s/2,-s/2,s,s);
+    ctx.strokeStyle='rgba(44,26,11,.8)';ctx.lineWidth=1.4;ctx.strokeRect(-s/2,-s/2,s,s);
+    ctx.restore()});
+  /* shards: tiny gold sparks, only on the big map (keeps mini clean) */
+  if(big)shards.forEach(s=>{if(!s.got)sq(sx(s.x),sy(s.y),5,'#f5b942')});
+  /* landmarks: cream squares with brown rim; undiscovered stay faint */
+  LANDMARKS.forEach(l=>{const known=discovered.has(l.id),px=sx(l.x),py=sy(l.y);
+    const s=big?11:5.4;
+    sq(px,py,s+2.6,known?'rgba(70,42,10,.9)':'rgba(70,52,30,.4)');
+    sq(px,py,s,known?'#fff3d6':'rgba(255,243,214,.45)');
+    sq(px,py,s*.42,known?'#b4532a':'rgba(120,90,55,.5)');
+    if(big){ctx.font='bold 16px "Courier New",monospace';ctx.textAlign='center';
       const tw=ctx.measureText(l.name).width+16;
-      roundRect(sx(l.x)-tw/2,sy(l.y)-34,tw,25,12);ctx.fill();
-      ctx.fillStyle='#2c1a0b';ctx.fillText(l.name,sx(l.x),sy(l.y)-16)}});
-  beacons.forEach(b=>{ctx.fillStyle=b.lit?'#f59e0b':'#5e5148';
-    ctx.beginPath();ctx.arc(sx(b.x),sy(b.y),big?7:4.5,0,6.29);ctx.fill()});
-  lanterns.forEach(l=>{ctx.fillStyle=l.lit?'#ffd76a':'rgba(70,52,30,.55)';
-    ctx.beginPath();ctx.arc(sx(l.x),sy(l.y),l.lit?(big?4.6:3.2):(big?3:2.1),0,6.29);ctx.fill()});
+      ctx.fillStyle='rgba(44,26,11,.82)';
+      ctx.fillRect(px-tw/2,py-36,tw,24);
+      ctx.fillStyle='#fff3d6';ctx.fillText(l.name,px,py-18)}});
+  /* objective: one pulsing ring + diamond, no route line across the map */
+  const tgt=questTarget(),pulse=1+Math.sin(tGlobal*4)*.18;
+  const ring=(px,py,r,c)=>{ctx.strokeStyle=c;ctx.lineWidth=big?3.4:2.6;
+    ctx.beginPath();ctx.arc(px,py,r*pulse,0,6.29);ctx.stroke()};
+  if(tgt){ring(sx(tgt.x),sy(tgt.y),big?17:11,'#f5b942');
+    ctx.save();ctx.translate(sx(tgt.x),sy(tgt.y)- (big?26:17));ctx.rotate(Math.PI/4);
+    ctx.fillStyle='#f5b942';const s=big?9:6.4;ctx.fillRect(-s/2,-s/2,s,s);
+    ctx.strokeStyle='#2c1a0b';ctx.lineWidth=1.4;ctx.strokeRect(-s/2,-s/2,s,s);ctx.restore()}
   if(activeErrand){const et=LM[activeErrand.target];
-    ctx.strokeStyle='#0f766e';ctx.lineWidth=big?4:3;ctx.beginPath();
-    ctx.arc(sx(et.x),sy(et.y),big?17:11,0,6.29);ctx.stroke()}
-  shards.forEach(s=>{if(!s.got){ctx.fillStyle='#f5b942';
-    ctx.beginPath();ctx.arc(sx(s.x),sy(s.y),big?4.5:3,0,6.29);ctx.fill()}});
-  // player arrow
-  ctx.save();ctx.translate(sx(player.x),sy(player.y));ctx.rotate(player.angle);
-  ctx.fillStyle='#fff3d6';ctx.strokeStyle='#2c1a0b';ctx.lineWidth=2;
-  ctx.beginPath();ctx.moveTo(big?15:11,0);ctx.lineTo(big?-10:-7,big?9:7);ctx.lineTo(big?-5:0,0);
-  ctx.lineTo(big?-10:-7,big?-9:-7);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+    ring(sx(et.x),sy(et.y),big?15:10,'#2dd4bf')}
+  if(waypoint){const px=sx(waypoint.x),py=sy(waypoint.y);
+    ctx.strokeStyle='#0f766e';ctx.lineWidth=2.6;ctx.beginPath();
+    ctx.moveTo(px,py+2);ctx.lineTo(px,py-(big?18:13));ctx.stroke();
+    ctx.fillStyle='#2dd4bf';ctx.beginPath();ctx.moveTo(px,py-(big?18:13));
+    ctx.lineTo(px+(big?13:9),py-(big?13:9));ctx.lineTo(px,py-(big?8:5));
+    ctx.closePath();ctx.fill()}
+  /* player arrow with a soft locator ring */
+  const px=sx(player.x),py=sy(player.y);
+  ctx.strokeStyle='rgba(255,243,214,.75)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(px,py,(big?16:11)*pulse,0,6.29);ctx.stroke();
+  ctx.save();ctx.translate(px,py);ctx.rotate(player.angle);
+  const A=big?13:9.5;
+  ctx.fillStyle='#ffffff';ctx.strokeStyle='#2c1a0b';ctx.lineWidth=2;ctx.lineJoin='round';
+  ctx.beginPath();ctx.moveTo(A,0);ctx.lineTo(-A*.72,A*.62);ctx.lineTo(-A*.34,0);
+  ctx.lineTo(-A*.72,-A*.62);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='#e2722b';ctx.beginPath();ctx.arc(0,0,big?3:2.2,0,6.29);ctx.fill();
   ctx.restore();
-  ctx.strokeStyle='#6b4423';ctx.lineWidth=big?5:3;roundRect(x,y,w,h,big?22:14);ctx.stroke();
-  ctx.strokeStyle='rgba(245,185,66,.85)';ctx.lineWidth=1.6;roundRect(x+3,y+3,w-6,h-6,big?19:12);ctx.stroke();
+  ctx.restore();
+  /* frame: dark ink + gold line + corner blocks, like every panel */
+  ctx.strokeStyle='#2c1a0b';ctx.lineWidth=5;ctx.strokeRect(x+1,y+1,w-2,h-2);
+  ctx.strokeStyle='#d9a441';ctx.lineWidth=2.4;ctx.strokeRect(x+4,y+4,w-8,h-8);
+  ctx.fillStyle='#d9a441';
+  [[x-2,y-2],[x+w-6,y-2],[x-2,y+h-6],[x+w-6,y+h-6]].forEach(c=>ctx.fillRect(c[0],c[1],8,8));
 }
 function clockLabel(){const mins=Math.floor(dayT*1440);
   return String(Math.floor(mins/60)).padStart(2,'0')+':'+String(mins%60).padStart(2,'0')}
@@ -3333,7 +3432,7 @@ function drawFullMap(){
     '   ✉ Errands '+errandsDone+' / '+ERRANDS.length+
     '   Vale '+valeLitPct()+'%',VW/2,VH-112);
   ctx.font='13px "Courier New",monospace';ctx.fillStyle='#f3dfae';
-  ctx.fillText('Golden dashes = quest route'+(tgt?' to '+tgt.label:'')+
+  ctx.fillText('Gold ring = quest target'+(tgt?' ('+tgt.label+')':'')+
     '   ·   teal ring = errand   ·   gold dots = lit lanterns   ·   Press M to return',VW/2,VH-80);
   ctx.textAlign='left';
 }
