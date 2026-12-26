@@ -3035,74 +3035,334 @@ function panel(x,y,w,h,alpha){
   ctx.fillStyle='#d9a441';
   [[x,y],[x+w-8,y],[x,y+h-8],[x+w-8,y+h-8]].forEach(c=>ctx.fillRect(c[0],c[1],8,8));
   ctx.restore()}
-/* ---- minimap: a true terrain thumbnail, pre-rendered once ----
-   Sampled from biomeAt() on a coarse grid with jittered edges so the
-   forest / desert / snow / fields read as land, not coloured blobs;
-   lake, river and the curved roads are drawn where they really are,
-   trees and village roofs are stamped from the world arrays. The
-   dynamic layer is only small lantern pips, landmark marks, the
-   objective ring and the player arrow — no constellation lines. */
+/* ---- minimap: a real terrain map, pre-rendered once ----
+   Not coloured blobs: a procedural elevation field (peaks at the
+   Sunspire / Crystal Cave / Emberwood Hollow / Dune Watch, a carved
+   river valley and lake basin) is hill-shaded from the north-west
+   with contour lines, biome borders are noise-warped and blended
+   (forest / meadow / wheat fields / desert / snow heights), and the
+   lake has an irregular shoreline, the river a smooth meandering
+   course. Forest canopy, field parcels, dune arcs, rocks, village
+   rooftops and market stalls are stamped from the world arrays.
+   The dynamic layer is only lantern pips, landmark marks, the
+   objective ring and the player arrow. */
 let mapTerrainCv=null;
 function buildMapTerrain(){
-  const MW=520,MH=380,cell=5; // 1 map px = 10 world units, 10x10 cells
+  const MW=1040,MH=760;              // 1 map px = 5 world units
   const cv=document.createElement('canvas');cv.width=MW;cv.height=MH;
   const g=cv.getContext('2d');
-  const pal={forest:['#3c6b35','#35602f','#44743a'],meadow:['#7fae4e','#86b455','#79a64a'],
-    fields:['#c9a94f','#d2b356','#c09f45'],desert:['#e0bd7d','#e6c689','#dab371'],
-    snow:['#eef0e4','#e6ead9','#f4f5ec']};
-  const hash=(a,b)=>{const v=Math.abs(Math.sin(a*127.1+b*311.7)*43758.5453)%1;return v};
-  for(let gy=0;gy<MH/cell;gy++)for(let gx=0;gx<MW/cell;gx++){
-    /* jitter the sample point so biome borders wobble like a coastline */
-    const wx=gx*50+25+(hash(gx,gy)-.5)*130, wy=gy*50+25+(hash(gy,gx+40)-.5)*130;
-    const b=biomeAt(Math.max(0,Math.min(WORLD_W,wx)),Math.max(0,Math.min(WORLD_H,wy)));
-    const shades=pal[b];
-    g.fillStyle=shades[Math.floor(hash(gx*3,gy*7)*3)%3];
-    g.fillRect(gx*cell,gy*cell,cell,cell);
-    /* sparse texture flecks: darker in forest, pale in desert/snow */
-    if(hash(gx+90,gy+7)<.3){g.fillStyle=b==='forest'?'rgba(24,48,24,.35)':
-      b==='desert'?'rgba(160,116,54,.3)':b==='snow'?'rgba(180,190,175,.35)':'rgba(52,84,32,.22)';
-      g.fillRect(gx*cell+((hash(gx,gy+3)*7)|0),gy*cell+((hash(gy,gx+9)*7)|0),3,3)}
-  }
   const mx=v=>v/WORLD_W*MW, my=v=>v/WORLD_H*MH;
-  /* wheat-field stripes */
-  g.save();g.beginPath();g.ellipse(mx(2350),my(3150),mx(1050),my(620),0,0,6.29);g.clip();
-  g.fillStyle='rgba(138,106,31,.18)';
-  for(let i=0;i<8;i++)g.fillRect(mx(1780),my(2880+i*82),mx(1120),my(34));
+  /* deterministic value noise + fbm */
+  const hash2=(a,b)=>{const v=Math.sin(a*127.1+b*311.7)*43758.5453;return v-Math.floor(v)};
+  const vnoise=(x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),
+    xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
+    return hash2(xi,yi)*(1-u)*(1-v)+hash2(xi+1,yi)*u*(1-v)+
+           hash2(xi,yi+1)*(1-u)*v+hash2(xi+1,yi+1)*u*v};
+  const fbm=(x,y,oct)=>{let s=0,a=.5,f=1;
+    for(let i=0;i<oct;i++){s+=a*vnoise(x*f,y*f);f*=2.03;a*=.5}return s};
+  const ss=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t)};
+  const riverPts=[[3320,720],[3050,1250],[3250,1800],[3550,2250],[3980,2740]];
+  const distSeg=(px,py,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],
+    t=clamp(((px-a[0])*dx+(py-a[1])*dy)/(dx*dx+dy*dy),0,1);
+    return Math.hypot(px-a[0]-dx*t,py-a[1]-dy*t)};
+  /* ---------- elevation field on a 520x380 grid ---------- */
+  const GW=520,GH=380,elev=new Float32Array(GW*GH);
+  const peaks=[[4620,560,1.05,980],[3320,720,.58,760],[560,620,.52,920],
+    [1080,920,.36,640],[4080,1020,.46,700],[2620,1920,.30,720],
+    [700,3300,.34,820],[4780,3300,.40,900],[2050,420,.34,760]];
+  for(let gy=0;gy<GH;gy++)for(let gx=0;gx<GW;gx++){
+    const wx=gx*10+5,wy=gy*10+5;
+    let e=fbm(wx*.00042+7.3,wy*.00042+2.9,4)*.34;
+    const ridge=1-Math.abs(fbm(wx*.00065+13.1,wy*.00065+5.7,3)*2-1);
+    e+=ridge*ridge*.16;
+    for(const p of peaks){const d=Math.hypot(wx-p[0],wy-p[1])/p[3];
+      e+=p[2]*Math.exp(-d*d*1.7)}
+    /* lake basin + river valley carve */
+    const ld=Math.hypot((wx-3980)/640,(wy-2740)/430);
+    e-= .55*Math.exp(-ld*ld*2.2);
+    let rd=1e9;for(let i=0;i<riverPts.length-1;i++)
+      rd=Math.min(rd,distSeg(wx,wy,riverPts[i],riverPts[i+1]));
+    e-=.30*Math.exp(-(rd/260)*(rd/260));
+    /* vale rim: edges rise a little, like a real valley map */
+    const rim=Math.min(wx,WORLD_W-wx,wy,WORLD_H-wy);
+    e+=.20*Math.exp(-(rim/520)*(rim/520));
+    elev[gy*GW+gx]=e;
+  }
+  /* ---------- shaded relief + blended biomes, per pixel ---------- */
+  const base=document.createElement('canvas');base.width=GW;base.height=GH;
+  const bg=base.getContext('2d'),img=bg.createImageData(GW,GH),px=img.data;
+  const mix3=(c,a,b,t)=>{c[0]=a[0]+(b[0]-a[0])*t;c[1]=a[1]+(b[1]-a[1])*t;c[2]=a[2]+(b[2]-a[2])*t};
+  const col=[0,0,0],tmp=[0,0,0];
+  for(let gy=0;gy<GH;gy++)for(let gx=0;gx<GW;gx++){
+    const wx=gx*10+5,wy=gy*10+5,i=gy*GW+gx,e=elev[i];
+    /* noise-warped coordinates so biome borders wander like nature */
+    const warp=(fbm(wx*.00055+21.4,wy*.00055+9.2,3)-.5)*860;
+    const warp2=(fbm(wx*.00055+31.7,wy*.00055+17.9,3)-.5)*860;
+    const X=wx+warp,Y=wy+warp2;
+    const moist=fbm(wx*.0009+3.1,wy*.0009+8.4,3);
+    const grain=hash2(gx*3,gy*7);
+    /* biome weights (smooth, overlapping) */
+    let wForest=ss(2280,1720,X)*ss(1900,1380,Y)*(0.72+0.55*moist);
+    let wSnow=ss(3720,4080,X)*ss(1420,920,Y)+ss(.86,1.12,e)*.9;
+    let wDesert=ss(3380,3760,X)*ss(880,1220,Y)*ss(2520,2080,Y)*(1.06-moist*.35);
+    let wFields=ss(1320,1680,X)*ss(3380,3020,X)*ss(2560,2920,Y);
+    wForest*=1-wSnow;wDesert*=1-wSnow*.8;wFields*=1-wDesert;
+    const wMeadow=Math.max(.12,1-wForest-wSnow-wDesert-wFields);
+    const wSum=wForest+wSnow+wDesert+wFields+wMeadow;
+    /* biome colours modulated by moisture / elevation / grain */
+    const cForest=[24+moist*22,68+moist*30,34+moist*14];
+    const cMeadow=[116+moist*40,172+moist*30,72+moist*22];
+    const cFields=[196+moist*30,160+moist*22,74+moist*16];
+    const dune=Math.sin((wx*.006+wy*.0022)+fbm(wx*.0012,wy*.0012,2)*9);
+    const cDesert=[222+dune*14,186+dune*12,118+dune*8];
+    const cSnow=[238,240,232];
+    col[0]=col[1]=col[2]=0;
+    const acc=(c,w)=>{col[0]+=c[0]*w;col[1]+=c[1]*w;col[2]+=c[2]*w};
+    acc(cForest,wForest);acc(cMeadow,wMeadow);acc(cFields,wFields);
+    acc(cDesert,wDesert);acc(cSnow,wSnow);
+    col[0]/=wSum;col[1]/=wSum;col[2]/=wSum;
+    /* exposed rock on steep / high ground */
+    const ex=elev[gy*GW+Math.min(GW-1,gx+1)]-elev[gy*GW+Math.max(0,gx-1)];
+    const ey=elev[Math.min(GH-1,gy+1)*GW+gx]-elev[Math.max(0,gy-1)*GW+gx];
+    const slope=Math.hypot(ex,ey);
+    const rockW=ss(.055,.13,slope)*ss(.42,.72,e)*(1-wSnow*.75);
+    if(rockW>0){mix3(tmp,col,[128,112,92],rockW);col[0]=tmp[0];col[1]=tmp[1];col[2]=tmp[2]}
+    /* hillshade: light from the north-west */
+    const shade=clamp(1+(-ex-ey)*3.4,.62,1.34);
+    let r=col[0]*shade,gg2=col[1]*shade,b=col[2]*shade;
+    /* contour lines */
+    const cl=e*9,cf=Math.abs(cl-Math.round(cl));
+    if(cf<.045&&e>.34){const k=(Math.round(cl)%3===0)?.80:.90;r*=k;gg2*=k;b*=k}
+    /* fine grain so no area reads as flat colour */
+    const gr=.94+grain*.11;
+    const o=i*4;
+    px[o]=clamp(r*gr,0,255);px[o+1]=clamp(gg2*gr,0,255);
+    px[o+2]=clamp(b*gr,0,255);px[o+3]=255;
+  }
+  bg.putImageData(img,0,0);
+  g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  g.drawImage(base,0,0,MW,MH);
+  /* ---------- field parcels with hedgerows + crop rows ---------- */
+  g.save();g.beginPath();
+  g.ellipse(mx(2350),my(3180),mx(1080),my(600),-.06,0,6.29);g.clip();
+  for(let row=0;row<5;row++)for(let colI=0;colI<6;colI++){
+    const fx=1420+colI*330+((row%2)*90),fy=2660+row*225;
+    const fw=300,fh=200,h=hash2(colI*7,row*13);
+    g.save();g.translate(mx(fx+fw/2),my(fy+fh/2));g.rotate(-.05+h*.06);
+    g.fillStyle=['rgba(214,176,84,.55)','rgba(186,152,62,.55)',
+      'rgba(150,170,76,.5)','rgba(226,192,102,.55)'][Math.floor(h*4)%4];
+    g.fillRect(-mx(fw)/2,-my(fh)/2,mx(fw),my(fh));
+    g.strokeStyle='rgba(96,110,44,.75)';g.lineWidth=2.4;
+    g.strokeRect(-mx(fw)/2,-my(fh)/2,mx(fw),my(fh));
+    g.strokeStyle='rgba(120,92,34,.35)';g.lineWidth=1.4;g.beginPath();
+    for(let lx=-mx(fw)/2+7;lx<mx(fw)/2;lx+=8){
+      g.moveTo(lx,-my(fh)/2+3);g.lineTo(lx+4,my(fh)/2-3)}
+    g.stroke();g.restore();
+  }
   g.restore();
-  /* river, then lake on top of its mouth */
-  const river=[[3320,720],[3050,1250],[3250,1800],[3550,2250],[3980,2740]];
+  /* ---------- desert dune arcs ---------- */
+  g.save();g.beginPath();
+  g.ellipse(mx(4420),my(1580),mx(1020),my(730),.1,0,6.29);g.clip();
+  for(let i=0;i<70;i++){
+    const dx=3520+hash2(i,3)*1760,dy=900+hash2(i,11)*1420;
+    if(biomeAt(dx,dy)!=='desert')continue;
+    g.strokeStyle='rgba(168,120,56,.5)';g.lineWidth=2.6;g.beginPath();
+    g.ellipse(mx(dx),my(dy),mx(120+hash2(i,5)*130),my(30+hash2(i,7)*22),
+      -.25,Math.PI*1.05,Math.PI*1.95);g.stroke();
+    g.strokeStyle='rgba(255,238,196,.55)';g.lineWidth=1.6;g.beginPath();
+    g.ellipse(mx(dx),my(dy)-3,mx(120+hash2(i,5)*130),my(30+hash2(i,7)*22),
+      -.25,Math.PI*1.15,Math.PI*1.85);g.stroke();
+  }
+  g.restore();
+  /* ---------- water: irregular lake, meandering river, ponds ---------- */
+  const blobPath=(cx,cy,rx,ry,seed,irr)=>{
+    g.beginPath();
+    for(let i=0;i<=44;i++){const a=i/44*Math.PI*2;
+      const m=1+irr*(Math.sin(a*3+seed)*.55+Math.sin(a*5+seed*2.1)*.3+
+                     Math.sin(a*8+seed*4.3)*.18);
+      const X=mx(cx+Math.cos(a)*rx*m),Y=my(cy+Math.sin(a)*ry*m);
+      i?g.lineTo(X,Y):g.moveTo(X,Y)}
+    g.closePath()};
+  const pond=(cx,cy,rx,ry,seed)=>{
+    blobPath(cx,cy,rx*1.09,ry*1.12,seed,.10);
+    g.fillStyle='#c9b183';g.fill();                       // sandy shore
+    blobPath(cx,cy,rx,ry,seed,.10);
+    const wg=g.createRadialGradient(mx(cx-rx*.3),my(cy-ry*.35),4,
+      mx(cx),my(cy),mx(rx));
+    wg.addColorStop(0,'#63b3ac');wg.addColorStop(.55,'#3f8f92');
+    wg.addColorStop(1,'#2c6e78');
+    g.fillStyle=wg;g.fill();
+    g.strokeStyle='rgba(24,70,74,.65)';g.lineWidth=2;g.stroke();
+    blobPath(cx,cy,rx*.68,ry*.64,seed+1.7,.13);           // deep centre
+    g.fillStyle='rgba(28,92,104,.45)';g.fill();
+    g.strokeStyle='rgba(255,246,220,.5)';g.lineWidth=1.8;g.lineCap='round';
+    for(let i=0;i<7;i++){const hx=cx-rx*.62+hash2(i,seed)*rx*1.24,
+        hy=cy-ry*.5+hash2(seed,i)*ry;
+      g.beginPath();g.moveTo(mx(hx),my(hy));
+      g.lineTo(mx(hx+34+hash2(i,9)*52),my(hy));g.stroke()}
+  };
+  /* river first (lake covers its mouth): smooth curve, tapered feel
+     from layered strokes — dark banks, body, pale centre flow */
+  const riverPath=()=>{g.beginPath();
+    g.moveTo(mx(riverPts[0][0]),my(riverPts[0][1]));
+    for(let i=1;i<riverPts.length-1;i++){
+      const xc=(riverPts[i][0]+riverPts[i+1][0])/2,
+            yc=(riverPts[i][1]+riverPts[i+1][1])/2;
+      g.quadraticCurveTo(mx(riverPts[i][0]),my(riverPts[i][1]),mx(xc),my(yc))}
+    g.lineTo(mx(3980),my(2740))};
   g.lineCap='round';g.lineJoin='round';
-  g.strokeStyle='#2f7d84';g.lineWidth=7;g.beginPath();
-  river.forEach((p,i)=>i?g.lineTo(mx(p[0]),my(p[1])):g.moveTo(mx(p[0]),my(p[1])));g.stroke();
-  g.strokeStyle='#4aa3a0';g.lineWidth=4.5;g.stroke();
-  g.fillStyle='#2f7d84';g.beginPath();
-  g.ellipse(mx(3980),my(2740),mx(575),my(375),0,0,6.29);g.fill();
-  g.fillStyle='#4aa3a0';g.beginPath();
-  g.ellipse(mx(3980),my(2740),mx(535),my(340),0,0,6.29);g.fill();
-  g.fillStyle='rgba(255,243,214,.5)';
-  [[-260,-90],[-60,60],[170,-40],[60,150]].forEach(o=>
-    g.fillRect(mx(3980+o[0]),my(2740+o[1]),16,2.5));
-  /* roads: the same gentle curves as the world, thin and quiet */
-  ROADS.forEach(r=>{const a=LM[r[0]],b=LM[r[1]];
-    const cx=(a.x+b.x)/2+((a.y-b.y)*.08),cy=(a.y+b.y)/2+((b.x-a.x)*.08);
-    g.strokeStyle='rgba(96,62,28,.38)';g.lineWidth=2.6;g.beginPath();
-    g.moveTo(mx(a.x),my(a.y));g.quadraticCurveTo(mx(cx),my(cy),mx(b.x),my(b.y));g.stroke();
-    g.strokeStyle='rgba(220,184,119,.85)';g.lineWidth=1.5;g.stroke()});
-  /* forest + meadow trees as tiny canopy stamps (skip the lake) */
-  trees.forEach((tr,i)=>{if(i%2)return;
-    const dx=(tr.x-3980)/575,dy=(tr.y-2740)/375;if(dx*dx+dy*dy<1)return;
-    g.fillStyle=tr.snowy?'#5d7d63':'#2e5c2e';
-    g.fillRect(mx(tr.x)-1.5,my(tr.y)-1.5,3,3);
-    g.fillStyle='rgba(255,243,214,.25)';g.fillRect(mx(tr.x)-1.5,my(tr.y)-1.5,1.4,1.4)});
-  cacti.forEach((c,i)=>{if(i%3)return;g.fillStyle='#4a7d4f';
-    g.fillRect(mx(c.x)-1,my(c.y)-2,2,4)});
-  /* village roofs + market stalls so settlements read at a glance */
-  houses.forEach(hs=>{g.fillStyle='#8a4a28';
-    g.fillRect(mx(hs.x)-3,my(hs.y)-2.5,6,5);
-    g.fillStyle=hs.roof;g.fillRect(mx(hs.x)-3,my(hs.y)-2.5,6,2.4)});
-  g.fillStyle='#b4532a';
-  [[-70,-30],[0,-55],[70,-25],[-40,35],[45,40]].forEach(o=>
-    g.fillRect(mx(LM.market.x+o[0])-2.5,my(LM.market.y+o[1])-2,5,4));
+  riverPath();g.strokeStyle='#b7a075';g.lineWidth=17;g.stroke();
+  riverPath();g.strokeStyle='#2c6e78';g.lineWidth=13;g.stroke();
+  riverPath();g.strokeStyle='#3f8f92';g.lineWidth=9;g.stroke();
+  riverPath();g.strokeStyle='rgba(150,216,208,.75)';g.lineWidth=3.4;g.stroke();
+  pond(3980,2740,575,375,2.3);                            // Lake Seral
+  /* lily pads + reed fringe on the lake */
+  for(let i=0;i<26;i++){const a=hash2(i,21)*6.28,rr2=.55+hash2(i,23)*.38;
+    const lx=3980+Math.cos(a)*575*rr2,ly=2740+Math.sin(a)*375*rr2;
+    g.fillStyle='rgba(52,110,66,.85)';g.beginPath();
+    g.ellipse(mx(lx),my(ly),5.5,3.4,a,0,6.29);g.fill()}
+  g.strokeStyle='rgba(52,96,58,.8)';g.lineWidth=1.8;g.beginPath();
+  for(let i=0;i<90;i++){const a=i/90*6.283;
+    const m=1+.10*(Math.sin(a*3+2.3)*.55+Math.sin(a*5+4.83)*.3);
+    const rx2=3980+Math.cos(a)*575*m,ry2=2740+Math.sin(a)*375*m;
+    if(hash2(i,31)<.45)continue;
+    g.moveTo(mx(rx2),my(ry2));g.lineTo(mx(rx2+6),my(ry2-20))}
+  g.stroke();
+  pond(1972,2572,98,44,5.1);                              // duck pond
+  pond(4380,1520,150,86,8.4);                             // oasis pool
+  pond(792,1010,112,50,3.9);                              // hot spring
+  pond(3062,1326,104,34,6.2);                             // waterfall plunge
+  /* ---------- roads: casing, surface, worn centre ---------- */
+  const roadPath=(a,b)=>{const cx=(a.x+b.x)/2+((a.y-b.y)*.08),
+      cy=(a.y+b.y)/2+((b.x-a.x)*.08);
+    g.beginPath();g.moveTo(mx(a.x),my(a.y));
+    g.quadraticCurveTo(mx(cx),my(cy),mx(b.x),my(b.y))};
+  ROADS.forEach(r=>{roadPath(LM[r[0]],LM[r[1]]);
+    g.strokeStyle='rgba(92,60,28,.75)';g.lineWidth=7.5;g.stroke()});
+  ROADS.forEach(r=>{roadPath(LM[r[0]],LM[r[1]]);
+    g.strokeStyle='#d9ba7d';g.lineWidth=4.6;g.stroke()});
+  ROADS.forEach(r=>{roadPath(LM[r[0]],LM[r[1]]);
+    g.strokeStyle='rgba(246,228,180,.8)';g.lineWidth=1.8;
+    g.setLineDash([7,9]);g.stroke();g.setLineDash([])});
+  /* ---------- forest canopy: every tree, shaded crown clusters --- */
+  const inLake=(x,y)=>{const dx=(x-3980)/600,dy=(y-2740)/400;
+    return dx*dx+dy*dy<1};
+  trees.forEach(tr=>{if(inLake(tr.x,tr.y))return;
+    const X=mx(tr.x),Y=my(tr.y),R=(tr.pine?6.4:7.6)*tr.s;
+    g.fillStyle='rgba(30,52,26,.45)';g.beginPath();
+    g.ellipse(X+2.4,Y+3,R,R*.72,0,0,6.29);g.fill();
+    g.fillStyle=tr.snowy?'#47684e':tr.pine?'#27512e':'#356b34';
+    g.beginPath();g.arc(X,Y,R,0,6.29);g.fill();
+    g.fillStyle=tr.snowy?'#6d8a6e':tr.pine?'#35703c':'#4c8a42';
+    g.beginPath();g.arc(X-R*.32,Y-R*.36,R*.62,0,6.29);g.fill();
+    g.fillStyle=tr.snowy?'rgba(244,246,238,.9)':'rgba(168,216,120,.55)';
+    g.beginPath();g.arc(X-R*.45,Y-R*.52,R*.30,0,6.29);g.fill();
+  });
+  bushes.forEach((b,i)=>{if(i%2||inLake(b.x,b.y))return;
+    g.fillStyle='rgba(62,110,52,.8)';g.beginPath();
+    g.arc(mx(b.x),my(b.y),3.4*b.s,0,6.29);g.fill()});
+  cacti.forEach(c=>{g.strokeStyle='#3f7a48';g.lineWidth=2.6;g.lineCap='round';
+    g.beginPath();g.moveTo(mx(c.x),my(c.y)+3);
+    g.lineTo(mx(c.x),my(c.y)-5*c.s);g.stroke()});
+  rocks.forEach((r,i)=>{if(i%2)return;const X=mx(r.x),Y=my(r.y),R=3.6*r.s;
+    g.fillStyle='rgba(70,60,48,.5)';g.beginPath();
+    g.ellipse(X+1.6,Y+2,R,R*.6,0,0,6.29);g.fill();
+    g.fillStyle='#8d7f6c';g.beginPath();
+    g.moveTo(X-R,Y+R*.5);g.lineTo(X-R*.4,Y-R*.7);g.lineTo(X+R*.7,Y-R*.45);
+    g.lineTo(X+R,Y+R*.5);g.closePath();g.fill();
+    g.fillStyle='rgba(255,243,214,.5)';g.beginPath();
+    g.moveTo(X-R*.4,Y-R*.7);g.lineTo(X+R*.2,Y-R*.1);g.lineTo(X-R*.1,Y+R*.3);
+    g.closePath();g.fill()});
+  /* ---------- settlements: plaza, rooftops with ridges, stalls --- */
+  g.fillStyle='rgba(222,192,138,.9)';g.beginPath();
+  g.ellipse(mx(LM.village.x),my(LM.village.y),mx(300),my(215),0,0,6.29);g.fill();
+  g.strokeStyle='rgba(150,118,72,.6)';g.lineWidth=2;g.stroke();
+  houses.forEach((hs,i)=>{const X=mx(hs.x),Y=my(hs.y),
+      W=23*hs.s,H=17*hs.s,rot=(hash2(i,41)-.5)*.5;
+    g.save();g.translate(X,Y);g.rotate(rot);
+    g.fillStyle='rgba(60,40,20,.45)';g.fillRect(-W/2+3,-H/2+4,W,H);
+    g.fillStyle='#e8d9b8';g.fillRect(-W/2,-H/2,W,H);
+    g.fillStyle=hs.roof;g.fillRect(-W/2-1.6,-H/2-1.6,W+3.2,H*.62);
+    g.fillStyle='rgba(255,236,200,.55)';
+    g.fillRect(-W/2-1.6,-H/2-1.6,W+3.2,2.6);
+    g.strokeStyle='rgba(70,40,18,.8)';g.lineWidth=1.6;
+    g.strokeRect(-W/2,-H/2,W,H);
+    g.beginPath();g.moveTo(-W/2-1.6,-H/2+H*.62-1.6);
+    g.lineTo(W/2+1.6,-H/2+H*.62-1.6);g.stroke();
+    g.restore()});
+  [[-70,-30],[0,-55],[70,-25],[-40,35],[45,40]].forEach((o,i)=>{
+    const X=mx(LM.market.x+o[0]),Y=my(LM.market.y+o[1]);
+    g.fillStyle='rgba(60,40,20,.4)';g.fillRect(X-7,Y-3,15,10);
+    for(let s2=0;s2<4;s2++){g.fillStyle=s2%2?'#f3e3c0':'#b4532a';
+      g.fillRect(X-8+s2*4,Y-6,4,9)}
+    g.strokeStyle='rgba(70,40,18,.75)';g.lineWidth=1.4;
+    g.strokeRect(X-8,Y-6,16,9)});
+  /* landmark footprints: stone ring, crystal shards, tower, lighthouse */
+  g.strokeStyle='rgba(96,86,72,.95)';g.lineWidth=3;g.beginPath();
+  g.ellipse(mx(LM.stones.x),my(LM.stones.y),13,9.5,0,0,6.29);g.stroke();
+  g.fillStyle='#7fd4d8';
+  [[0,-9],[-8,4],[8,5]].forEach(o=>{g.beginPath();
+    g.moveTo(mx(LM.crystal.x)+o[0],my(LM.crystal.y)+o[1]-7);
+    g.lineTo(mx(LM.crystal.x)+o[0]+4,my(LM.crystal.y)+o[1]+5);
+    g.lineTo(mx(LM.crystal.x)+o[0]-4,my(LM.crystal.y)+o[1]+5);
+    g.closePath();g.fill()});
+  [[LM.sunspire,9],[LM.watch,7.5]].forEach(([l,R])=>{
+    g.fillStyle='rgba(60,40,20,.45)';g.beginPath();
+    g.arc(mx(l.x)+3,my(l.y)+4,R,0,6.29);g.fill();
+    g.fillStyle='#cdbb96';g.beginPath();
+    g.arc(mx(l.x),my(l.y),R,0,6.29);g.fill();
+    g.strokeStyle='rgba(70,50,28,.85)';g.lineWidth=2;g.stroke();
+    g.fillStyle='#8a5a32';g.beginPath();
+    g.arc(mx(l.x),my(l.y),R*.45,0,6.29);g.fill()});
+  /* lighthouse stripes + windmill sails + mill wheel, map-icon scale */
+  {const X=mx(LM.lake.x),Y=my(LM.lake.y);
+   g.fillStyle='#f3e9d2';g.fillRect(X-4.5,Y-11,9,20);
+   g.fillStyle='#c04a30';g.fillRect(X-4.5,Y-7,9,5);g.fillRect(X-4.5,Y+2,9,5);
+   g.fillStyle='#2c1a0b';g.fillRect(X-5.5,Y-14,11,4);
+   g.strokeStyle='rgba(70,40,18,.8)';g.lineWidth=1.4;g.strokeRect(X-4.5,Y-11,9,20)}
+  {const X=mx(LM.windmill.x),Y=my(LM.windmill.y);
+   g.strokeStyle='#6b4423';g.lineWidth=3;g.lineCap='round';g.beginPath();
+   [[-11,-11],[11,-11],[-11,11],[11,11]].forEach(o=>{
+     g.moveTo(X,Y-4);g.lineTo(X+o[0],Y-4+o[1])});g.stroke();
+   g.fillStyle='#e8d9b8';g.fillRect(X-5,Y-2,10,12);
+   g.strokeStyle='rgba(70,40,18,.8)';g.lineWidth=1.4;g.strokeRect(X-5,Y-2,10,12)}
+  {const X=mx(LM.mill.x),Y=my(LM.mill.y);
+   g.fillStyle='#e8d9b8';g.fillRect(X-9,Y-6,18,13);
+   g.fillStyle='#96502e';g.fillRect(X-10.5,Y-9,21,6);
+   g.strokeStyle='rgba(70,40,18,.8)';g.lineWidth=1.4;g.strokeRect(X-9,Y-6,18,13);
+   g.strokeStyle='#6b4423';g.lineWidth=2.6;g.beginPath();
+   g.arc(X+13,Y+3,6.5,0,6.29);g.stroke();
+   g.beginPath();g.moveTo(X+13,Y-3.5);g.lineTo(X+13,Y+9.5);
+   g.moveTo(X+6.5,Y+3);g.lineTo(X+19.5,Y+3);g.stroke()}
+  /* palm crowns at the oasis */
+  for(let i=0;i<14;i++){const a=i/14*6.283,
+      X=mx(LM.oasis.x+Math.cos(a)*(190+hash2(i,51)*90)),
+      Y=my(LM.oasis.y+Math.sin(a)*(120+hash2(i,53)*60));
+    g.strokeStyle='rgba(46,104,58,.9)';g.lineWidth=2.2;g.lineCap='round';
+    g.beginPath();
+    for(let f=0;f<5;f++){const fa=f/5*6.283;
+      g.moveTo(X,Y);g.quadraticCurveTo(X+Math.cos(fa)*7,Y+Math.sin(fa)*5-3,
+        X+Math.cos(fa)*11,Y+Math.sin(fa)*7+2)}
+    g.stroke()}
+  /* soft paper grain + edge darkening, like a printed game map */
+  for(let i=0;i<2600;i++){const X=hash2(i,61)*MW,Y=hash2(i,67)*MH;
+    g.fillStyle=hash2(i,71)<.5?'rgba(60,44,20,.05)':'rgba(255,248,228,.05)';
+    g.fillRect(X,Y,2,2)}
+  const vg=g.createRadialGradient(MW/2,MH/2,MH*.36,MW/2,MH/2,MW*.72);
+  vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(46,32,14,.20)');
+  g.fillStyle=vg;g.fillRect(0,0,MW,MH);
+  /* compass rose, top-left */
+  {const X=52,Y=56;
+   g.fillStyle='rgba(44,26,11,.55)';g.beginPath();g.arc(X,Y,27,0,6.29);g.fill();
+   g.strokeStyle='rgba(217,164,65,.9)';g.lineWidth=2;g.stroke();
+   g.fillStyle='#f5b942';g.beginPath();
+   g.moveTo(X,Y-21);g.lineTo(X+6,Y);g.lineTo(X,Y+21);g.lineTo(X-6,Y);
+   g.closePath();g.fill();
+   g.fillStyle='#fff3d6';g.beginPath();
+   g.moveTo(X-21,Y);g.lineTo(X,Y-5);g.lineTo(X+21,Y);g.lineTo(X,Y+5);
+   g.closePath();g.fill();
+   g.font='bold 15px "Courier New",monospace';g.textAlign='center';
+   g.fillStyle='#fff3d6';g.fillText('N',X,Y-32)}
   return cv;
 }
 function drawMinimap(x,y,w,h,big){
@@ -3112,9 +3372,8 @@ function drawMinimap(x,y,w,h,big){
   /* stepped pixel frame, same language as panel() */
   ctx.fillStyle='rgba(20,12,4,.55)';ctx.fillRect(x+6,y+6,w,h);
   ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
-  ctx.imageSmoothingEnabled=false;
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
   ctx.drawImage(mapTerrainCv,x,y,w,h);
-  ctx.imageSmoothingEnabled=true;
   /* gentle vignette so markers pop */
   const vg=ctx.createRadialGradient(x+w/2,y+h/2,h*.32,x+w/2,y+h/2,w*.72);
   vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(38,26,14,.28)');
@@ -3141,9 +3400,10 @@ function drawMinimap(x,y,w,h,big){
     sq(px,py,s*.42,known?'#b4532a':'rgba(120,90,55,.5)');
     if(big){ctx.font='bold 16px "Courier New",monospace';ctx.textAlign='center';
       const tw=ctx.measureText(l.name).width+16;
+      const lx=clamp(px,x+tw/2+4,x+w-tw/2-4);
       ctx.fillStyle='rgba(44,26,11,.82)';
-      ctx.fillRect(px-tw/2,py-36,tw,24);
-      ctx.fillStyle='#fff3d6';ctx.fillText(l.name,px,py-18)}});
+      ctx.fillRect(lx-tw/2,py-36,tw,24);
+      ctx.fillStyle='#fff3d6';ctx.fillText(l.name,lx,py-18)}});
   /* objective: one pulsing ring + diamond, no route line across the map */
   const tgt=questTarget(),pulse=1+Math.sin(tGlobal*4)*.18;
   const ring=(px,py,r,c)=>{ctx.strokeStyle=c;ctx.lineWidth=big?3.4:2.6;
@@ -3417,23 +3677,56 @@ function wrapText(text,x,y,maxW,lh,maxLines){
   if(line&&lines<maxLines)ctx.fillText(line,x,y+lines*lh)}
 function drawFullMap(){
   ctx.fillStyle='#1d1409';ctx.fillRect(0,0,VW,VH);
-  panel(70,34,VW-140,VH-68,.96);
-  ctx.textAlign='center';ctx.fillStyle='#f5b942';ctx.font='bold 15px "Courier New",monospace';
-  ctx.fillText('✦  THE VALE OF EMBERFALL  ✦',VW/2,72);
-  ctx.fillStyle='#fff3d6';ctx.font='bold 34px "Courier New",monospace';
-  ctx.fillText('Map of the Lantern Road',VW/2,108);
-  drawMinimap(130,128,VW-260,VH-292,true);
-  ctx.font='16px "Courier New",monospace';ctx.fillStyle='#f3dfae';
+  panel(46,22,VW-92,VH-44,.96);
+  ctx.textAlign='center';ctx.fillStyle='#fff3d6';
+  ctx.font='bold 30px "Courier New",monospace';
+  ctx.fillText('✦ Map of the Lantern Road ✦',VW/2,64);
+  /* true world aspect (5200x3800) — never squash the vale */
+  drawMinimap(272,80,736,538,true);
   const tgt=questTarget();
-  ctx.font='bold 15px "Courier New",monospace';ctx.fillStyle='#f5b942';
-  ctx.fillText('✦ Lanterns lit '+lanternsLit+' / '+lanterns.length+
-    '   ◆ Shards '+shardsGot+' / '+shards.length+
-    '   ♨ Beacons '+beaconsLit+' / 3    ⌂ Landmarks '+discovered.size+' / '+LANDMARKS.length+
-    '   ✉ Errands '+errandsDone+' / '+ERRANDS.length+
-    '   Vale '+valeLitPct()+'%',VW/2,VH-112);
-  ctx.font='13px "Courier New",monospace';ctx.fillStyle='#f3dfae';
-  ctx.fillText('Gold ring = quest target'+(tgt?' ('+tgt.label+')':'')+
-    '   ·   teal ring = errand   ·   gold dots = lit lanterns   ·   Press M to return',VW/2,VH-80);
+  /* left: terrain key */
+  panel(66,80,188,538,.85);
+  ctx.textAlign='left';ctx.fillStyle='#f5b942';
+  ctx.font='bold 14px "Courier New",monospace';
+  ctx.fillText('TERRAIN',86,112);
+  const key=[['#2e5c34','Emberwood forest'],['#7fae4e','Meadow'],
+    ['#c9a94f','Wheat fields'],['#e0bd7d','Amber desert'],
+    ['#eef0e4','Snow heights'],['#3f8f92','River & lake'],
+    ['#d9ba7d','Lantern road']];
+  key.forEach((k,i)=>{const y=132+i*44;
+    ctx.fillStyle=k[0];ctx.fillRect(86,y,26,20);
+    ctx.strokeStyle='rgba(44,26,11,.8)';ctx.lineWidth=1.6;
+    ctx.strokeRect(86,y,26,20);
+    ctx.fillStyle='#f3dfae';ctx.font='bold 12.5px "Courier New",monospace';
+    wrapText(k[1],122,y+9,124,16,2)});
+  ctx.fillStyle='#f5b942';ctx.font='bold 14px "Courier New",monospace';
+  ctx.fillText('RELIEF',86,470);
+  ctx.fillStyle='#f3dfae';ctx.font='12.5px "Courier New",monospace';
+  wrapText('Shaded hills + contour lines: the Sunspire and Crystal Cave stand highest.',86,494,152,18,4);
+  /* right: road key + counts */
+  panel(1026,80,188,538,.85);
+  ctx.fillStyle='#f5b942';ctx.font='bold 14px "Courier New",monospace';
+  ctx.fillText('THE ROAD',1046,112);
+  ctx.fillStyle='#f3dfae';ctx.font='bold 13px "Courier New",monospace';
+  const rows=[['✦ Lanterns',lanternsLit+' / '+lanterns.length],
+    ['◆ Shards',shardsGot+' / '+shards.length],
+    ['♨ Beacons',beaconsLit+' / 3'],
+    ['⌂ Landmarks',discovered.size+' / '+LANDMARKS.length],
+    ['✉ Errands',errandsDone+' / '+ERRANDS.length],
+    ['Vale lit',valeLitPct()+'%']];
+  rows.forEach((r,i)=>{const y=146+i*40;
+    ctx.fillStyle='#f3dfae';ctx.fillText(r[0],1046,y);
+    ctx.fillStyle='#fff3d6';ctx.textAlign='right';
+    ctx.fillText(r[1],1194,y);ctx.textAlign='left'});
+  ctx.fillStyle='#f5b942';ctx.font='bold 14px "Courier New",monospace';
+  ctx.fillText('MARKS',1046,412);
+  ctx.fillStyle='#f3dfae';ctx.font='12.5px "Courier New",monospace';
+  wrapText('Gold ring = quest target'+(tgt?' ('+tgt.label+')':'')+
+    '. Teal ring = errand. Gold dots = lit lanterns. White arrow = you.',
+    1046,436,152,18,6);
+  ctx.textAlign='center';ctx.fillStyle='#f3dfae';
+  ctx.font='bold 14px "Courier New",monospace';
+  ctx.fillText('Press M to return to the road',VW/2,656);
   ctx.textAlign='left';
 }
 /* ============================== DRAW: FRAME ============================== */
